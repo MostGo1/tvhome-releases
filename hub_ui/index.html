@@ -136,6 +136,15 @@ button{font-family:inherit}
   display:flex;align-items:center;justify-content:center;
   touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;
   margin-bottom:12px}
+.padrow{display:flex;gap:8px;margin-bottom:12px}
+.padrow .surface{flex:1;margin-bottom:0}
+.lpbtn{width:72px;flex:none;height:210px;border-radius:18px;border:1px solid var(--edge);
+  background:var(--surface);color:var(--text);font-family:var(--mono);font-size:10.5px;
+  letter-spacing:.12em;text-transform:uppercase;line-height:1.7;display:flex;
+  flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  transition:transform .07s,background .15s}
+.lpbtn:active{transform:scale(.96)}
+.lpbtn.on{border-color:var(--signal);color:#0B0E14;background:var(--signal)}
 .surface .hint{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;
   text-transform:uppercase;color:#5A6478;text-align:center;line-height:2;
   pointer-events:none}
@@ -400,8 +409,9 @@ function remoteBody(id) {
   }
 
   if (caps.includes("navigation")) {
-    html += `<div class="surface" data-surface="${id}"><div class="ripple"></div>
-      <div class="hint">swipe · move<br>tap · select<br>hold · long press</div></div>`;
+    html += `<div class="padrow"><div class="surface" data-surface="${id}"><div class="ripple"></div>
+      <div class="hint">swipe · move<br>tap · select<br>hold · long press</div></div>
+      <button class="lpbtn" data-lp="${id}"><span>Long<br>press</span></button></div>`;
     html += `<div class="sect"><div class="row">
       ${button(id, "navigation", "back", "Back")}
       ${button(id, "navigation", "home", "Home")}
@@ -815,6 +825,15 @@ function wireRemote(id) {
   if (more) more.onclick = () => details(id);
   document.querySelectorAll("[data-surface]").forEach(pad => {
     let sx = 0, sy = 0;
+    /* The side button arms the pad: the very next tap (or swipe) is sent as a real long press. */
+    const lp = document.querySelector('[data-lp="' + pad.dataset.surface + '"]');
+    let armed = false, armTimer = null;
+    const arm = on => {
+      armed = on; clearTimeout(armTimer);
+      if (lp) lp.classList.toggle("on", on);
+      if (on) armTimer = setTimeout(() => arm(false), 10000);
+    };
+    if (lp) lp.onclick = () => { if (navigator.vibrate) navigator.vibrate(15); arm(!armed); };
     const flash = (x, y) => {
       const r = pad.querySelector(".ripple"), box = pad.getBoundingClientRect();
       r.style.left = (x - box.left) + "px"; r.style.top = (y - box.top) + "px";
@@ -841,9 +860,10 @@ function wireRemote(id) {
       if (held) { held = false; return; }
       const t = ev.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
       flash(t.clientX, t.clientY);
-      if (Math.hypot(dx, dy) < 26) return send(pad.dataset.surface, "navigation", "ok");
-      send(pad.dataset.surface, "navigation",
-        Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+      const dir = Math.hypot(dx, dy) < 26 ? "ok"
+        : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+      if (armed) { arm(false); if (navigator.vibrate) navigator.vibrate(30); return longPress(pad.dataset.surface, dir); }
+      send(pad.dataset.surface, "navigation", dir);
     }, { passive: true });
   });
 }

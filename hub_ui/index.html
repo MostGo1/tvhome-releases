@@ -178,6 +178,20 @@ button{font-family:inherit}
 .tp-tile.on{border-color:var(--signal);color:var(--signal)}
 
 .tp-panel .keys .btn{height:44px;min-height:44px;padding:0}
+.sp-row{display:flex;gap:7px;margin-top:10px}
+.sp-b{flex:1;min-width:0;height:58px;border-radius:14px;border:1px solid var(--edge);background:var(--raised);color:#C9CED8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;padding:0}
+.sp-b svg{width:22px;height:22px;stroke:var(--text);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sp-b.on{border-color:var(--signal);color:var(--signal);background:rgba(255,162,58,.08)}
+.sp-b.on svg{stroke:var(--signal)}
+.sp-rec svg{stroke:#FF5A4F}.sp-rec svg .dot{fill:#FF5A4F;stroke:none}
+.sp-rec.on{border-color:#FF5A4F;color:#FF8A7A;background:rgba(255,90,79,.07)}
+.sp-rec.on svg{stroke:#FF5A4F}
+.sp-rec.live{border-color:#FF5A4F;color:#FF8A7A;animation:recpulse 1.2s ease-in-out infinite}
+@keyframes recpulse{50%{background:rgba(255,90,79,.14)}}
+.sp-pop{display:flex;gap:6px;align-items:center;margin-top:8px;padding:6px;border-radius:14px;border:1px solid #FF5A4F;background:rgba(255,90,79,.06)}
+.sp-pop[hidden]{display:none}
+.sp-pop span{font-size:12px;color:#FF8A7A;padding:0 6px}
+.sp-pop button{flex:1;height:40px;border-radius:10px;background:var(--raised);border:1px solid var(--edge);color:var(--text);font-size:14px}
 .tp-panel .keys{gap:6px}
 .tp-panel .keys .btn.lab{font-size:12px}
 .tp-panel .keys{align-items:start}
@@ -561,14 +575,14 @@ function toolStrip(id, d, caps, apps) {
   let body = "";
   if (open === "scr") {
     body = `<div class="screen" id="s-${id}"><div class="msg">tap refresh to look</div></div>
-      <div class="row tp-row"><button class="btn" data-shot="${id}">Refresh</button>
-        <button class="btn" data-watch="${id}">Keep watching</button>
-        <button class="btn" data-zoom="${id}">Zoom</button></div>
-      <div class="row tp-row">${["1", "2", "4"].map(n =>
-        `<button class="btn${screenTarget == n ? " on" : ""}" data-speed="${n}">${n}s</button>`).join("")}
-        <button class="btn${overlaysOff ? " on" : ""}" data-overlay="${id}">${overlaysOff ? "Video on" : "Video"}</button></div>
-      <div class="row tp-row"><button class="btn" data-snap="${id}">Photo</button>
-        ${[15, 30, 60].map(n => `<button class="btn" data-rec="${id}" data-sec="${n}">Rec ${n}s</button>`).join("")}</div>
+      <div class="sp-row">
+        <button class="sp-b" data-shot="${id}">${SPI.refresh}<span>Refresh</span></button>
+        <button class="sp-b${watching ? " on" : ""}" data-watch="${id}">${SPI.eye}<span>${watching ? "Stop" : "Live"}</span></button>
+        <button class="sp-b" data-zoom="${id}">${SPI.zoom}<span>Zoom</span></button>
+        <button class="sp-b" data-snap="${id}">${SPI.shot}<span>Shot</span></button>
+        <button class="sp-b sp-rec" data-recopen="${id}">${SPI.rec}<span>Record</span></button></div>
+      <div class="sp-pop" id="rp-${id}" hidden><span>Length</span>${[15, 30, 60].map(n =>
+        `<button data-rec="${id}" data-sec="${n}">${n}s</button>`).join("")}</div>
       <div class="note" id="cap-${id}"></div><div class="note" id="fps-${id}"></div>`;
   } else if (open === "key") {
     const both = caps.includes("numpad") && caps.includes("text");
@@ -1235,37 +1249,16 @@ function wireCommon() {
         const badge = document.querySelector(`#s-${el.dataset.watch} .live`);
         if (badge) badge.remove();
       } else {
-        el.textContent = "Stop";
+        el.classList.add("on"); el.querySelector("span").textContent = "Stop";
         watching = setTimeout(() => watchLoop(el.dataset.watch), 0);
       }
     };
   });
 
-  document.querySelectorAll("[data-overlay]").forEach(el => {
-    el.onclick = async () => {
-      const id = el.dataset.overlay;
-      const turningOff = !overlaysOff;
-      if (turningOff && !confirm(
-          "Video is drawn on a separate hardware layer that screen captures "
-          + "cannot see, which is why it comes out black.\n\n"
-          + "This turns that layer off so the picture appears. Playback may "
-          + "become less smooth while it is off.\n\nCarry on?")) return;
-      try {
-        await api(`/api/devices/${id}/overlays`, { method: "POST",
-          body: JSON.stringify({ enabled: !turningOff }) });
-        overlaysOff = turningOff;
-        el.classList.toggle("on", overlaysOff);
-        el.textContent = overlaysOff ? "Video on" : "Video";
-        grabScreen(id);
-      } catch (e) { alert(e.message); }
-    };
-  });
-
-  document.querySelectorAll("[data-speed]").forEach(el => {
+  document.querySelectorAll("[data-recopen]").forEach(el => {
     el.onclick = () => {
-      screenTarget = el.dataset.speed;
-      document.querySelectorAll("[data-speed]").forEach(
-        other => other.classList.toggle("on", other === el));
+      const p = document.getElementById("rp-" + el.dataset.recopen);
+      if (p) { p.hidden = !p.hidden; el.classList.toggle("on", !p.hidden); }
     };
   });
 
@@ -1285,6 +1278,9 @@ function wireCommon() {
   document.querySelectorAll("[data-rec]").forEach(el => {
     el.onclick = async () => {
       const id = el.dataset.rec, sec = Number(el.dataset.sec), d = dev(id);
+      const pop = document.getElementById("rp-" + id), rb = document.querySelector(`[data-recopen="${id}"]`);
+      if (pop) pop.hidden = true;
+      if (rb) { rb.classList.remove("on"); rb.classList.add("live"); }
       try {
         await api(`/api/devices/${id}/record`, { method: "POST",
           body: JSON.stringify({ seconds: sec, ip: d && d.ip }) });
@@ -1298,6 +1294,7 @@ function wireCommon() {
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "no video");
         offerSave(id, await res.blob(), "tv-" + stamp() + ".mp4", "video");
       } catch (e) { capSay(id, e.message, true); }
+      const rb2 = document.querySelector(`[data-recopen="${id}"]`); if (rb2) rb2.classList.remove("live");
     };
   });
 
@@ -1411,8 +1408,15 @@ function wireCommon() {
    the menus from another country.
 ------------------------------------------------------------------------ */
 let watching = null;          // timeout handle, not an interval
+const SPI = {
+  refresh: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/></svg>',
+  eye: '<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  zoom: '<svg viewBox="0 0 24 24"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6"/></svg>',
+  shot: '<svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>',
+  rec: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" class="dot"/></svg>',
+};
 let overlaysOff = false;      // are hardware overlays currently disabled
-let screenTarget = "2";       // seconds the user asked for
+let screenTarget = "1";       // always the fastest refresh (the speed buttons were removed)
 
 /* Frames are chained rather than fired on a timer. A screen capture on an
    old server takes as long as it takes; an interval would simply stack
@@ -1496,7 +1500,7 @@ async function grabScreen(id, quiet) {
 function stopWatching() {
   if (watching) { clearTimeout(watching); watching = null; }
   document.querySelectorAll("[data-watch]").forEach(
-    el => { el.textContent = "Keep watching"; });
+    el => { el.classList.remove("on"); const sp = el.querySelector("span"); if (sp) sp.textContent = "Live"; });
   // Leaving overlays disabled would quietly cost the television performance
   // for the rest of the evening, so it is always put back.
   if (overlaysOff && view.id) {

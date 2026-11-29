@@ -190,6 +190,56 @@ button{font-family:inherit}
 .power{min-height:100px}
 .prime{margin-bottom:12px}
 .surface{height:170px}
+/* ---------------- Home and TV Home pages ---------------- */
+.hi{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.hm-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hm-sc{min-height:78px;border-radius:14px;border:1px solid var(--edge);background:var(--raised);color:var(--text);
+  padding:11px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;text-align:left}
+.hm-sc .hi{color:var(--signal)}
+.hm-sc b{font-weight:500;font-size:15px;display:block}
+.hm-sc small{font-size:11px;color:#8A93A6;display:block;margin-top:1px}
+.hm-sc:active{border-color:var(--signal)}
+.hm-sc.new{border-style:dashed;background:transparent;color:#8A93A6}
+.hm-sc.new .hi{color:#8A93A6}
+.hm-sc.hot{background:var(--signal);color:#12161E;border-style:solid}
+.hm-sc.hot .hi,.hm-sc.hot small{color:#12161E}
+.hm-dv{display:flex;align-items:center;gap:8px;border-radius:14px;border:1px solid var(--edge);background:var(--surface);padding:9px 10px 9px 13px;margin-bottom:8px}
+.hm-n{flex:1;min-width:0;background:none;border:none;color:var(--text);text-align:left;padding:0}
+.hm-n b{display:block;font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-n small{font-size:11px;color:#8A93A6}
+.hm-n small .on{color:var(--signal)}
+.hm-st{display:flex;align-items:center;border:1px solid var(--edge);border-radius:12px;background:var(--raised);height:42px}
+.hm-st button{width:34px;height:40px;background:none;border:none;color:var(--signal);font-size:18px;padding:0}
+.hm-st span{font-family:var(--mono);font-size:13px;min-width:24px;text-align:center}
+.hm-pw{width:42px;height:42px;border-radius:50%;border:1.5px solid var(--edge);background:var(--raised);color:var(--muted);display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.hm-pw.on{border-color:var(--signal);background:rgba(255,162,58,.1);color:var(--signal)}
+.hm-chips{display:flex;gap:6px;flex-wrap:wrap;margin:-6px 0 8px}
+.hm-chip{font-size:11px;border:1px solid var(--edge);background:var(--surface);color:#C9CED8;border-radius:12px;padding:4px 9px;display:flex;align-items:center;gap:5px}
+.hm-chip .hi{width:13px;height:13px;color:var(--signal)}
+.hm-chip.off .hi{color:#8A93A6}
+.hm-note{display:flex;align-items:center;gap:10px;border-radius:12px;border:1px solid var(--edge);background:var(--bg,#0B0E14);padding:9px 11px;margin-bottom:10px}
+.hm-note .t{flex:1;min-width:0;font-size:14px}
+.hm-note small{display:block;font-size:11px;color:#8A93A6}
+.hm-x{width:32px;height:32px;border-radius:50%;border:1px solid var(--edge);background:var(--raised);color:#C9CED8;display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.hm-x .hi{width:16px;height:16px}
+.hm-primary{width:100%;height:46px;border-radius:13px;border:1px solid var(--signal);background:rgba(255,162,58,.08);color:var(--signal);font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
+.hm-ghost{min-height:42px;border-radius:12px;border:1px solid var(--edge);background:var(--raised);color:var(--text);font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;flex:1}
+.hm-ghost .hi{width:18px;height:18px}
+.hm-two{display:flex;gap:6px}
+.hm-src{display:flex;align-items:center;gap:10px;width:100%;border-radius:12px;border:1px solid var(--edge);background:var(--raised);padding:9px 11px;margin-bottom:6px;color:var(--text);text-align:left}
+.hm-src .hi{color:#8A93A6}
+.hm-src .t{flex:1;min-width:0}
+.hm-src .t b{font-weight:500;font-size:14px;display:block}
+.hm-src .t small{font-size:11px;color:#8A93A6;display:block}
+.hm-src .rd{width:16px;height:16px;border-radius:50%;border:1.5px solid #3A4358;flex:none}
+.hm-src.on{border-color:var(--signal);background:rgba(255,162,58,.07)}
+.hm-src.on .hi{color:var(--signal)}
+.hm-src.on .rd{border-color:var(--signal);background:radial-gradient(var(--signal) 45%,transparent 50%)}
+.hm-sub{margin:0 0 6px;padding:8px;border-radius:12px;background:var(--bg,#0B0E14);border:1px solid var(--edge)}
+.hm-pills{display:flex;gap:6px}
+.hm-pills button{flex:1;min-width:0;height:40px;border-radius:11px;border:1px solid var(--edge);background:var(--raised);color:var(--text);font-size:12.5px;padding:0 2px;white-space:nowrap}
+.hm-pills button.on{border-color:var(--signal);color:var(--signal);background:rgba(255,162,58,.08)}
+
 /* ---------------- generic rows ---------------- */
 .sect{margin-bottom:20px}
 .sect .micro{margin-bottom:9px;display:block}
@@ -597,36 +647,92 @@ function greeting() {
   return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
+const HI = {
+  movie: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 4v16M16 4v16M4 9h4M16 9h4M4 15h4M16 15h4"/>',
+  gamepad: '<path d="M3 9h18v6a3 3 0 0 1-3 3h-1.5l-2-2h-5l-2 2H6a3 3 0 0 1-3-3z"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01"/>',
+  power: '<path d="M12 4v8"/><path d="M7.2 7.2a7 7 0 1 0 9.6 0"/>',
+  star: '<path d="M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  photo: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 17l5-4 4 3 3-2 4 3"/>',
+  pencil: '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
+  palette: '<path d="M12 4a8 8 0 1 0 0 16c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3 3 0 0 0 3-3c0-5-4-9-8-9z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="8" r="1"/><circle cx="16" cy="11" r="1"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+  folder: '<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  wifi: '<path d="M5 12a10 10 0 0 1 14 0M8 15a6 6 0 0 1 8 0M12 19h.01"/>',
+  cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 11h16"/>',
+  build: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>',
+  trash: '<path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+};
+const hi = n => `<svg class="hi" viewBox="0 0 24 24" aria-hidden="true">${HI[n]}</svg>`;
+const swPort = () => { try { return Number(localStorage.getItem("sw_port")) || 2; } catch (e) { return 2; } };
+const tvDevice = () => devices.find(d => d.ip === TV_IP || /living/i.test(d.name || ""));
+const devCmd = (id, capability, value) => api(`/api/devices/${id}/command`,
+  { method: "POST", body: JSON.stringify({ capability, value }) });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function runPreset(kind) {
+  const tvd = tvDevice(), out = (t, bad) => say("h-sc", t, bad);
+  if (!tvd) return out("Living Room TV was not found", true);
+  try {
+    if (kind === "movie") {
+      out("Movie night…");
+      await devCmd(tvd.id, "power", true);
+      if ((tvd.capabilities || []).includes("volume")) { await wait(1500); try { await devCmd(tvd.id, "volume", 20); } catch (e) {} }
+      await load(); out("Movie night: done");
+    } else if (kind === "switch") {
+      out("Switch 2…");
+      const wasOn = !!(tvd.state && tvd.state.power);
+      await devCmd(tvd.id, "power", true);
+      await wait(wasOn ? 300 : 4500);
+      await api(`/api/devices/${tvd.id}/input`, { method: "POST",
+        body: JSON.stringify({ ip: tvd.ip, target: "hdmi" + swPort() }) });
+      await load(); out("Switch 2: done, HDMI " + swPort());
+    } else if (kind === "off") {
+      out("Switching everything off…");
+      for (const d of devices) if ((d.capabilities || []).includes("power")) { try { await devCmd(d.id, "power", false); } catch (e) {} }
+      await load(); out("All off: done");
+    }
+  } catch (e) { out(e.message, true); }
+}
+
 function homeTab() {
   const rec = recording.active;
   let html = `<div class="hello"><div class="micro">${new Date().toLocaleDateString(undefined,
       { weekday: "long", day: "numeric", month: "long" })}</div><h1>${greeting()}</h1></div>`;
 
-  html += `<span class="micro lab">Scenes</span><div class="scenegrid">
-    ${scenesList.map(s => `<button class="card scn" data-run="${s.id}">
-       <b>${esc(s.name)}</b>${s.schedule ? `<span class="micro">${esc(s.schedule)}</span>` : ""}</button>`).join("")}
-    <button class="card scn rec${rec ? " hot" : ""}" id="rec"><b>${
-      rec ? `Save ${recording.captured} steps` : "＋ Record a scene"}</b></button>
-    ${rec ? `<button class="card scn rec" id="reccancel"><b>Cancel</b></button>` : ""}
-  </div>`;
+  const sc = (attrs, icon, name, sub, cls) => `<button class="hm-sc${cls ? " " + cls : ""}" ${attrs}>${hi(icon)}<span><b>${name}</b><small>${sub}</small></span></button>`;
+  html += `<span class="micro lab" style="margin-top:0">Scenes</span><div class="hm-grid">`;
+  if (tvDevice()) {
+    html += sc('data-preset="movie"', "movie", "Movie night", "TV on, volume 20");
+    html += sc('data-preset="switch"', "gamepad", "Switch 2", "TV on, HDMI " + swPort());
+    html += sc('data-preset="off"', "power", "All off", "TV and box off");
+  }
+  html += scenesList.map(s => sc(`data-run="${s.id}"`, "star", esc(s.name), esc(s.schedule || "Saved scene"))).join("");
+  html += sc('id="rec"', "plus", rec ? `Save ${recording.captured} steps` : "New scene",
+             rec ? "Tap to name it" : "Record what you do next", "new" + (rec ? " hot" : ""));
+  if (rec) html += sc('id="reccancel"', "x", "Cancel", "Throw it away", "new");
+  html += `</div><div class="note" id="h-sc"></div>`;
 
   const quick = devices.filter(d => (d.capabilities || []).some(c => c === "power" || c === "volume"));
   if (quick.length) {
-    html += `<span class="micro lab">Quick</span>`;
+    html += `<span class="micro lab">Devices</span>`;
     for (const d of quick) {
       const caps = d.capabilities || [], st = d.state || {};
-      html += `<div class="card qrow"><button class="qname" data-pick="${d.id}">
-          <b>${esc(d.name)}</b><span class="micro">${d.online ? "online" : "offline"}</span></button>
-        ${caps.includes("volume") ? `<button class="mini" data-vol="down" data-dev="${d.id}">−</button>
-        <button class="mini" data-vol="up" data-dev="${d.id}">+</button>` : ""}
-        ${caps.includes("power") ? `<button class="mini pw${st.power ? " on" : ""}" data-dev="${d.id}"
-          data-cap="power" data-val="${esc(JSON.stringify(!st.power))}">⏻</button>` : ""}</div>`;
+      const status = d.online === false ? "Offline" : st.power ? "On" : "Off";
+      html += `<div class="hm-dv"><button class="hm-n" data-pick="${d.id}">
+          <b>${esc(d.name)}</b><small><span class="${st.power && d.online !== false ? "on" : ""}">${status}</span></small></button>
+        ${caps.includes("volume") ? `<div class="hm-st"><button data-vol="down" data-dev="${d.id}" aria-label="Volume down">−</button>
+          <span>${st.volume ?? "vol"}</span><button data-vol="up" data-dev="${d.id}" aria-label="Volume up">+</button></div>` : ""}
+        ${caps.includes("power") ? `<button class="hm-pw${st.power ? " on" : ""}" data-dev="${d.id}" aria-label="Power"
+          data-cap="power" data-val="${esc(JSON.stringify(!st.power))}">${hi("power")}</button>` : ""}</div>`;
     }
   }
 
-  html += `<span class="micro lab">TV Home</span><div class="scenegrid">
-    <button class="card scn" id="h-next"><b>Next picture</b><span class="micro">wallpaper</span></button>
-    <button class="card scn" id="h-note"><b>Note to TV</b><span class="micro">draw or type</span></button></div>
+  html += `<span class="micro lab">On the TV</span><div class="hm-grid">
+    ${sc('id="h-next"', "photo", "New wallpaper", "Change it now")}
+    ${sc('id="h-note"', "pencil", "Leave a note", "Draw or type")}</div>
     <div class="note" id="h-st"></div>`;
   return html;
 }
@@ -646,32 +752,42 @@ function remoteTab() {
 let tvStatus = null;
 function tvTab() {
   const s = tvStatus;
-  const seg = (items, cur, attr) => `<div class="seg">${items.map(([v, l]) =>
+  const pill = (items, cur, attr) => `<div class="hm-pills">${items.map(([v, l]) =>
     `<button class="${String(cur) === String(v) ? "on" : ""}" data-${attr}="${v}">${l}</button>`).join("")}</div>`;
-  let html = `<div class="hello"><div class="micro">Living room</div><h1>TV Home</h1></div>
+  let html = `<div class="hello"><div class="micro">Living room</div><h1>TV Home</h1></div>`;
+  html += `<div class="hm-chips">
+      <span class="hm-chip${s ? "" : " off"}">${hi("wifi")}${s ? "Online" : s === null ? "Looking…" : "Offline"}</span>
+      ${s && s.agenda ? `<span class="hm-chip">${hi("cal")}Agenda ${esc(s.agenda)}</span>` : ""}
+      ${s && s.build ? `<span class="hm-chip">${hi("build")}Build ${esc(s.build)}</span>` : ""}</div>
     <div class="note${s === false ? " bad" : ""}" id="tv-st">${
-      s === null ? "Looking for the TV…" : s === false ? "The TV launcher did not answer. Is the TV on?" : ""}</div>`;
+      s === false ? "The TV launcher did not answer. Is the TV on?" : ""}</div>`;
 
-  html += `<span class="micro lab">Note</span><div class="card pad">
-      <div class="row"><button class="btn wide" id="t-note">Write or draw a note</button>
-      <button class="btn wide" id="t-clearnote">Remove</button></div>
-      <div class="micro sm">${s && s.note ? "A note is showing on the TV (24 hours)" : "Shows as a card on the TV for 24 hours"}</div></div>`;
+  html += `<span class="micro lab">Note on the TV</span><div class="card pad">
+      <div class="hm-note"><div class="t"><small>${s && s.note ? "Showing now, 24 hours" : "Nothing on the TV"}</small>${
+        s && s.note ? esc(s.notetext || "Note") : "No note"}</div>
+        ${s && s.note ? `<button class="hm-x" id="t-clearnote" aria-label="Remove note">${hi("x")}</button>` : ""}</div>
+      <button class="hm-primary" id="t-note">${hi("pencil")}Leave a note</button></div>`;
 
+  const src = s ? s.source : "";
+  const row = (v, icon, name, sub) => `<button class="hm-src${src === v ? " on" : ""}" data-src="${v}">${hi(icon)}
+      <span class="t"><b>${name}</b><small>${sub}</small></span><span class="rd"></span></button>`;
+  const base = [[0, "Never"], [5, "5 min"], [15, "15 min"], [60, "1 hour"], [180, "3 hours"]];
+  if (s && s.every != null && !base.some(b => b[0] === Number(s.every)))
+    base.splice(1, 0, [s.every, s.every >= 60 ? (s.every / 60) + " h" : s.every + " min"]);
   html += `<span class="micro lab">Wallpaper</span><div class="card pad">
-      <button class="btn wide" id="t-next" style="width:100%">Next picture</button>
-      <div class="micro sm">Source</div>
-      ${seg([["paintings", "Paintings"], ["folder", "Home folder"], ["phone", "My photos"]], s ? s.source : "", "src")}
-      ${s && s.source === "folder" ? `<div class="micro sm">${s.folder ? "Folder: " + esc(s.folder) : "Pick the folder once on the TV (Settings → Appearance)"}</div>` : ""}
-      <div class="micro sm">Change the picture</div>
-      ${seg([[0, "Never"], [2, "2m"], [15, "15m"], [30, "30m"], [60, "1h"], [120, "2h"], [180, "3h"]], s ? s.every : "", "every")}
+      <button class="hm-ghost" id="t-next" style="width:100%">${hi("refresh")}Next picture now</button>
+      <span class="micro sm">Pictures from</span>
+      ${row("paintings", "palette", "Paintings", "Famous art, changes by itself")}
+      ${row("phone", "phone", "My photos", s ? s.phone + " photos from this phone" : "Photos from this phone")}
+      ${src === "phone" ? `<div class="hm-sub"><div class="hm-two">
+          <label class="hm-ghost filebtn">${hi("photo")}Add photos<input type="file" accept="image/*" multiple id="t-files" hidden></label>
+          <button class="hm-ghost" id="t-clearphotos">${hi("trash")}Remove all</button></div>
+          <div class="micro" id="t-count" style="margin:8px 0 0"></div></div>` : ""}
+      ${row("folder", "folder", "Home folder", "Pictures stored on the TV")}
+      ${src === "folder" ? `<div class="micro" style="margin:2px 0 6px">${s.folder ? "Folder: " + esc(s.folder) : "Pick the folder once on the TV (Settings, then Appearance)"}</div>` : ""}
+      <span class="micro sm">Change every</span>
+      ${pill(base, s ? s.every : "", "every")}
     </div>`;
-
-  html += `<span class="micro lab">Photos from this phone</span><div class="card pad">
-      <div class="row"><label class="btn wide filebtn">Add photos
-        <input type="file" accept="image/*" multiple id="t-files" hidden></label>
-        <button class="btn wide" id="t-clearphotos">Remove all</button></div>
-      <div class="micro sm" id="t-count">${s ? s.phone + " photo(s) on the TV" : ""}</div>
-      <div class="micro sm">Photos go from this phone to your own hub, then straight to the TV. They never leave the house network.</div></div>`;
   return html;
 }
 
@@ -809,15 +925,14 @@ function wireTv() {
 }
 
 function wireHome() {
+  document.querySelectorAll("[data-preset]").forEach(el => { el.onclick = () => runPreset(el.dataset.preset); });
   document.querySelectorAll("[data-run]").forEach(el => {
     el.onclick = async () => {
-      const label = el.innerHTML;
-      el.innerHTML = "<b>Running…</b>";
+      say("h-sc", "Running…");
       try {
         const r = await api(`/api/scenes/${el.dataset.run}/run`, { method: "POST" });
-        el.innerHTML = (r.failed || []).length ? `<b>${r.ran}/${r.total} done</b>` : "<b>Done</b>";
-      } catch (e) { alert(e.message); }
-      setTimeout(() => { el.innerHTML = label; }, 1400);
+        say("h-sc", (r.failed || []).length ? `${r.ran}/${r.total} done` : "Done");
+      } catch (e) { say("h-sc", e.message, true); }
     };
   });
   const rec = document.getElementById("rec");

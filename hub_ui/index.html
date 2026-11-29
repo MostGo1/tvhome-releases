@@ -729,7 +729,9 @@ function tvCardInner(d) {
       <span class="hm-chip${on ? " lit" : " off"}">${d.online === false ? "Offline" : on ? "On" : "Off"}</span>
       ${s && s.agenda ? `<span class="hm-chip">${hi("cal")}Agenda ${esc(s.agenda)}</span>` : ""}
       ${s && s.build ? `<span class="hm-chip">${hi("build")}Build ${esc(s.build)}</span>` : ""}
-      ${s === false ? `<span class="hm-chip off">Launcher not answering</span>` : ""}</div></div>
+      ${s === false ? `<span class="hm-chip off">Launcher not answering</span>` : ""}
+      ${s && s.tts && /arabic missing/.test(s.tts) ? `<span class="hm-chip off">Arabic voice missing</span>` : ""}
+      ${s && s.tts && /no speech engine/.test(s.tts) ? `<span class="hm-chip off">No reading voice</span>` : ""}</div></div>
     ${caps.includes("power") ? `<button class="hm-pw${st.power ? " on" : ""}" data-dev="${d.id}" aria-label="Power"
       data-cap="power" data-val="${esc(JSON.stringify(!st.power))}">${hi("power")}</button>` : ""}</div>
     <div class="hm-two" style="margin-top:10px">
@@ -1822,6 +1824,13 @@ boot();
 #tvnote textarea{width:100%;box-sizing:border-box;border-radius:14px;border:1px solid #262E3D;background:#151A24;color:#E9E7E2;font:inherit;font-size:17px;padding:12px 14px;resize:none;display:block}
 #tvnote .ql{font-family:ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#79839A;margin:18px 0 8px}
 #tvnote .rm{width:100%;height:46px;margin-top:16px;border-radius:14px;border:1px solid #3A2A2A;background:transparent;color:#FF8A7A;font-size:15px}
+#tvnote .ra{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:10px 12px;border-radius:14px;border:1px solid #262E3D;background:#151A24;color:#E9E7E2;text-align:left}
+#tvnote .ra .bx{width:24px;height:24px;border-radius:7px;border:2px solid #3A4358;flex:none;display:flex;align-items:center;justify-content:center;font-size:15px;color:#12161E}
+#tvnote .ra.on{border-color:#FFA23A;background:rgba(255,162,58,.08)}
+#tvnote .ra.on .bx{background:#FFA23A;border-color:#FFA23A}
+#tvnote .ra.on .bx::after{content:"✓"}
+#tvnote .ra b{display:block;font-weight:500;font-size:15px}
+#tvnote .ra small{display:block;font-size:12px;color:#8A93A6;margin-top:1px}
 #tvnote .edit{display:block;margin:12px auto 0;background:none;border:0;color:#FFA23A;font-size:14px}
 </style>
 <div id="tvnote">
@@ -1839,6 +1848,7 @@ boot();
  </div>
  <div id="tn-type" style="display:none">
   <textarea id="tn-tx" maxlength="120" rows="3" placeholder="Write a message"></textarea>
+  <button class="ra" id="tn-ra" aria-pressed="false"><span class="bx"></span><span><b>Read aloud on the TV</b><small>Plays over anything, unmutes for the message</small></span></button>
   <button class="send" id="tn-tsend" style="margin-top:10px">Send to TV</button>
   <div class="ql">Quick messages</div>
   <div class="qm" id="tn-q"></div><button class="edit" id="tn-ed">Edit messages</button></div>
@@ -1847,7 +1857,7 @@ boot();
 </div>
 <script>
 (function(){
-var cv=document.getElementById('tn-cv'),x=cv.getContext('2d'),col='#ffffff',w=7,down=false,hist=[],drawn=false,editing=false;
+var cv=document.getElementById('tn-cv'),x=cv.getContext('2d'),col='#ffffff',w=7,down=false,hist=[],drawn=false,editing=false,speak=false;
 x.lineCap='round';x.lineJoin='round';
 function $(i){return document.getElementById(i)}
 function say(t){$('tn-st').textContent=t}
@@ -1863,9 +1873,11 @@ cv.addEventListener('pointermove',function(e){if(!down)return;var p=pos(e);x.lin
 window.addEventListener('pointerup',function(){down=false});
 $('tn-u').onclick=function(){var h=hist.pop();if(h)x.putImageData(h,0,0);if(!hist.length)drawn=false};
 $('tn-cl').onclick=function(){x.clearRect(0,0,cv.width,cv.height);hist=[];drawn=false};
+function setSpeak(v){speak=v;$('tn-ra').classList.toggle('on',v);$('tn-ra').setAttribute('aria-pressed',v?'true':'false')}
+$('tn-ra').onclick=function(){setSpeak(!speak)};
 function post(img,text){
- say('Sending…');
- return fetch('/api/tv/note',{method:'POST',headers:{'X-Hub-Token':token,'Content-Type':'application/json'},body:JSON.stringify({img:img,text:text})})
+ say(speak&&text?'Sending, the TV will read it…':'Sending…');
+ return fetch('/api/tv/note',{method:'POST',headers:{'X-Hub-Token':token,'Content-Type':'application/json'},body:JSON.stringify({img:img,text:text,speak:!!(speak&&text)})})
  .then(function(r){return r.json()}).then(function(j){if(j.ok){say('Sent to the TV');if(window.loadTv)loadTv();return true}say('Could not reach the TV');return false})
  .catch(function(){say('Could not send');return false})}
 $('tn-tsend').onclick=function(){var t=$('tn-tx').value.trim();if(!t){say('Write something first');return}
@@ -1896,7 +1908,7 @@ function list(){
  $('tn-ed').textContent=editing?'Done':'Edit messages'}
 $('tn-ed').onclick=function(){if(editing){saveQuick(quickMsgs().map(function(t){return t.trim()}).filter(Boolean))}editing=!editing;list()};
 var box=$('tvnote');
-window.openNote=function(m){editing=false;var saved='draw';try{saved=localStorage.getItem('note_mode')||'draw'}catch(e){}mode(m||saved);box.style.display='block'};
+window.openNote=function(m){editing=false;setSpeak(false);var saved='draw';try{saved=localStorage.getItem('note_mode')||'draw'}catch(e){}mode(m||saved);box.style.display='block'};
 $('tn-x').onclick=function(){box.style.display='none';if(editing){editing=false;saveQuick(quickMsgs().map(function(t){return t.trim()}).filter(Boolean))}};
 })();
 </script>

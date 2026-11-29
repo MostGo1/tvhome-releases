@@ -188,6 +188,13 @@ button{font-family:inherit}
 .rocker .val.muted span{text-decoration:line-through;opacity:.55}
 .rocker .val.muted{text-decoration:none}
 .power{min-height:100px}
+.mutebtn{width:88px;flex:none;border-radius:16px;border:1px solid var(--edge);background:var(--surface);
+  color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:0}
+.mutebtn .spk{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mutebtn:active{background:rgba(255,162,58,.12)}
+.mutebtn.on{color:var(--signal);border-color:var(--signal);background:rgba(255,162,58,.07)}
+.power .ring{width:38px;height:38px;font-size:17px}
 .prime{margin-bottom:12px}
 .surface{height:170px}
 /* ---------------- Home and TV Home pages ---------------- */
@@ -452,14 +459,14 @@ function remoteBody(id) {
         data-dev="${id}" data-cap="power"
         data-val="${esc(JSON.stringify(!state.power))}">
         <span class="ring">⏻</span>${state.power ? "on" : "power"}</button>`;
+    if (hasVol && caps.includes("mute"))
+      html += `<button class="mutebtn${state.mute ? " on" : ""}" data-dev="${id}" data-cap="mute"
+        data-val="${esc(JSON.stringify(!state.mute))}" aria-label="${state.mute ? "Unmute" : "Mute"}">${
+        state.mute ? SPK_OFF : SPK_ON}<span>${state.mute ? "muted" : "mute"}</span></button>`;
     if (hasVol)
       html += `<div class="rocker">
         <button data-vol="up" data-dev="${id}">+</button>
-        <div class="val${state.mute ? " muted" : ""}"${
-          caps.includes("mute") ? ` data-dev="${id}" data-cap="mute"
-            data-val="${esc(JSON.stringify(!state.mute))}" role="button"
-            aria-label="${state.mute ? "Unmute" : "Mute"}"` : ""}>${
-          caps.includes("mute") ? (state.mute ? SPK_OFF : SPK_ON) : ""}<span id="o-${id}-volume">${
+        <div class="val"><span id="o-${id}-volume">${
           state.volume ?? (state.volume_relative ? "vol" : "–")}</span></div>
         <button data-vol="down" data-dev="${id}">−</button>
       </div>`;
@@ -1078,6 +1085,11 @@ function paint(id) {
   document.querySelectorAll(`.btn[data-cap="mute"]`).forEach(el => {
     el.textContent = s.mute ? "Unmute" : "Mute";
     el.dataset.val = JSON.stringify(!s.mute);
+  });
+  document.querySelectorAll(`.mutebtn[data-cap="mute"]`).forEach(el => {
+    el.classList.toggle("on", !!s.mute);
+    el.dataset.val = JSON.stringify(!s.mute);
+    el.innerHTML = (s.mute ? SPK_OFF : SPK_ON) + `<span>${s.mute ? "muted" : "mute"}</span>`;
   });
   const power = document.querySelector(`.power[data-cap="power"]`);
   if (power) {

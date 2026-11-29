@@ -207,10 +207,50 @@ def api_input(dev_id):
     app = app.replace('@app.route("/api/audit")', inp + '@app.route("/api/audit")', 1)
     open(APP, "w").write(app)
 
+if "def api_clean(" not in app:
+    cl = r"""
+# ---- Clean the TV: trim every app's cache and remove temp files (adb, only when asked) ----
+@app.route("/api/devices/<dev_id>/clean", methods=["POST"])
+@require_token
+def api_clean(dev_id):
+    import shutil, subprocess
+    data = request.get_json(silent=True) or {}
+    ip = _rec_ip(data.get("ip"))
+    adb = shutil.which("adb")
+    if not ip:
+        return jsonify({"error": "bad request"}), 400
+    if not adb:
+        return jsonify({"error": "adb is not installed on the hub"}), 501
+    tgt = ip + ":5555"
+    def sh(cmd, t=60):
+        return subprocess.run([adb, "-s", tgt, "shell", cmd], timeout=t, capture_output=True, text=True).stdout
+    def free_kb():
+        try:
+            line = [l for l in sh("df -k /data", 15).splitlines() if l.strip()][-1].split()
+            return int(line[3])
+        except Exception:
+            return -1
+    try:
+        subprocess.run([adb, "connect", tgt], timeout=8, capture_output=True)
+        before = free_kb()
+        if before < 0:
+            return jsonify({"error": "the TV did not answer (is it on?)"}), 502
+        sh("pm trim-caches 999G", 120)
+        sh("rm -rf /data/local/tmp/*.apk /data/local/tmp/*.png /data/local/tmp/*.mp4 /sdcard/Android/data/com.mostafa.tvhome/cache/*", 30)
+        sh("logcat -c", 10)
+        after = free_kb()
+    except Exception as e:
+        return jsonify({"error": "could not clean: " + str(e)}), 502
+    return jsonify({"ok": True, "freed_mb": max(0, (after - before) // 1024), "free_mb": after // 1024})
+
+"""
+    app = app.replace('@app.route("/api/audit")', cl + '@app.route("/api/audit")', 1)
+    open(APP, "w").write(app)
+
 open(HTML, "w").write(new)
 
 subprocess.call(["pkill", "-f", "[v]env/bin/python3 app.py"])
 time.sleep(1)
 subprocess.Popen(["venv/bin/python3", "app.py"], cwd="/opt/hub", stdout=open("/opt/hub/hub.log", "ab"), stderr=subprocess.STDOUT, start_new_session=True)
-print("Routes installed:", sum(open(APP).read().count(n) for n in ("def api_tv(", "def api_screenrec(", "def api_screenrec_file(", "def api_longpress(", "def api_input(")), "of 5")
+print("Routes installed:", sum(open(APP).read().count(n) for n in ("def api_tv(", "def api_screenrec(", "def api_screenrec_file(", "def api_longpress(", "def api_input(", "def api_clean(")), "of 6")
 print("Done. Backups end with .bak-" + stamp + ". Open the God Remote app and pull down to reload.")

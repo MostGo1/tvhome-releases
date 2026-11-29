@@ -687,6 +687,26 @@ const hi = n => `<svg class="hi" viewBox="0 0 24 24" aria-hidden="true">${HI[n]}
 const swPort = () => { try { return Number(localStorage.getItem("sw_port")) || 2; } catch (e) { return 2; } };
 const isTv = d => !!d && (d.ip === TV_IP || /living/i.test(d.name || ""));
 let homeMsg = "";
+function cleanInfo() {
+  try { const c = JSON.parse(localStorage.getItem("tv_clean") || "null");
+    if (c) return `Free ${(c.free_mb / 1024).toFixed(1)} GB · cleaned ${c.freed_mb >= 1024 ? (c.freed_mb / 1024).toFixed(1) + " GB" : c.freed_mb + " MB"} on ${c.day}`;
+  } catch (e) {}
+  return "Clears app caches and temp files. Logins and settings stay.";
+}
+async function cleanTv(id) {
+  const d = dev(id), btn = document.getElementById("t-clean"), info = document.getElementById("t-cleaninfo");
+  if (!d) return;
+  if (btn) btn.disabled = true;
+  if (info) info.textContent = "Cleaning… this can take a minute";
+  try {
+    const r = await api(`/api/devices/${id}/clean`, { method: "POST", body: JSON.stringify({ ip: d.ip }) });
+    const c = { freed_mb: r.freed_mb, free_mb: r.free_mb,
+      day: new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" }) };
+    try { localStorage.setItem("tv_clean", JSON.stringify(c)); } catch (e) {}
+    if (info) info.textContent = cleanInfo();
+  } catch (e) { if (info) info.textContent = e.message; }
+  if (btn) btn.disabled = false;
+}
 const tvDevice = () => devices.find(d => d.ip === TV_IP || /living/i.test(d.name || ""));
 const devCmd = (id, capability, value) => api(`/api/devices/${id}/command`,
   { method: "POST", body: JSON.stringify({ capability, value }) });
@@ -759,6 +779,9 @@ function tvCardInner(d) {
     ${src === "folder" ? `<div class="micro" style="margin:6px 0 0">${s.folder ? "Folder: " + esc(s.folder) : "Pick the folder once on the TV (Settings, then Appearance)"}</div>` : ""}
     <span class="micro sm" style="margin-top:10px">Change every</span>
     ${pill(base, s ? s.every : "", "every")}
+    <div class="hm-sep"></div><div class="hm-row"><div style="flex:1;min-width:0"><span class="micro sm" style="margin:0">Storage</span>
+      <div class="micro" id="t-cleaninfo" style="margin:3px 0 0;text-transform:none;letter-spacing:0">${esc(cleanInfo())}</div></div>
+      <button class="hm-ghost hm-small" id="t-clean" data-dev="${d.id}">${hi("trash")}Clean now</button></div>
     <div class="note" id="tv-st" style="margin-bottom:0"></div>`;
   return h;
 }
@@ -898,6 +921,7 @@ function resizePhoto(file) {
 }
 
 function wireTv() {
+  const cb = document.getElementById("t-clean"); if (cb) cb.onclick = () => cleanTv(cb.dataset.dev);
   const act = (id, fn, okText) => {
     const el = document.getElementById(id);
     if (el) el.onclick = async () => {

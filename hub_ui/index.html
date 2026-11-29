@@ -786,6 +786,18 @@ function homeTab() {
   return html;
 }
 
+function remoteTab() {
+  if (!view.id || !dev(view.id)) return `<div class="empty"><b>No device yet</b>Add one in the Devices tab.</div>`;
+  const d = dev(view.id);
+  let html = "";
+  if (devices.length > 1)
+    html += `<div class="chips">${devices.map(o => `<button class="chip${o.id === view.id ? " on" : ""}"
+      data-pick="${o.id}">${esc(o.name)}</button>`).join("")}</div>`;
+  html += `<div class="head"><span class="name">${esc(d.name)}</span>
+    <button class="more" id="more">•••</button></div>`;
+  return html + remoteBody(view.id);
+}
+
 let tvStatus = null;
 
 

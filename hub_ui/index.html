@@ -152,6 +152,31 @@ button{font-family:inherit}
   opacity:0;pointer-events:none;transition:opacity .28s,transform .28s}
 .surface.hit .ripple{opacity:.2;transform:scale(1.2)}
 
+/* ---------------- tool strip ---------------- */
+.rocker .val[role=button]{cursor:pointer}
+.rocker .val.muted{color:var(--signal);text-decoration:line-through;opacity:.8}
+.strip{display:flex;gap:6px;margin:0 0 12px}
+.ch{flex:1;min-width:0;height:58px;border-radius:14px;border:1px solid var(--edge);
+  background:var(--surface);color:#C9CED8;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:3px;font-size:11px;padding:0}
+.ch svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ch.on{background:var(--signal);border-color:var(--signal);color:#0B0E14}
+.sheet{border-radius:16px;border:1px solid var(--edge);background:var(--raised);padding:8px 10px 10px;margin:0 0 14px}
+.grip{width:34px;height:4px;border-radius:2px;background:#2A3242;margin:0 auto 8px}
+.sheet .row.sm{margin-top:8px}
+.sheet .btn{min-height:42px;font-size:13px;padding:0 4px}
+.sheet .keys .btn{min-height:44px;font-size:17px}
+.sheet .type input,.sheet .type button{height:44px}
+.sheet .screen{margin-bottom:0}
+.seg{display:flex;gap:4px;background:var(--bg,#0B0E14);border:1px solid var(--edge);border-radius:11px;padding:3px;margin-bottom:8px}
+.seg button{flex:1;height:32px;border-radius:8px;border:none;background:none;color:#8A93A6;font-size:13px}
+.seg button.on{background:var(--surface);color:var(--signal)}
+.tile{flex:1;height:86px;border-radius:14px;border:1px solid var(--edge);background:var(--surface);
+  color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px}
+.tile svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tile b{font-weight:500}.tile small{font-size:11px;color:#8A93A6}
+.tile.on{border-color:var(--signal);color:var(--signal)}
+
 /* ---------------- generic rows ---------------- */
 .sect{margin-bottom:20px}
 .sect .micro{margin-bottom:9px;display:block}
@@ -367,45 +392,22 @@ function remoteBody(id) {
     if (hasVol)
       html += `<div class="rocker">
         <button data-vol="up" data-dev="${id}">+</button>
-        <div class="val" id="o-${id}-volume">${
+        <div class="val${state.mute ? " muted" : ""}" id="o-${id}-volume"${
+          caps.includes("mute") ? ` data-dev="${id}" data-cap="mute"
+            data-val="${esc(JSON.stringify(!state.mute))}" role="button"
+            aria-label="${state.mute ? "Unmute" : "Mute"}"` : ""}>${
           state.volume ?? (state.volume_relative ? "vol" : "–")}</div>
         <button data-vol="down" data-dev="${id}">−</button>
       </div>`;
     html += `</div>`;
   }
 
-  if (caps.includes("mute"))
+  if (caps.includes("mute") && !hasVol)
     html += `<div class="sect"><div class="row">
       ${button(id, "mute", !state.mute, state.mute ? "Unmute" : "Mute",
                state.mute)}
 
     </div></div>`;
-
-  if (caps.includes("screen")) {
-    html += fold(id, "screen", "see the screen");
-    if (folds[id + "screen"])
-      html += `<div class="screen" id="s-${id}">
-          <div class="msg">tap refresh to look</div></div>
-        <div class="sect"><div class="row">
-          <button class="btn" data-shot="${id}">Refresh</button>
-          <button class="btn" data-watch="${id}">Keep watching</button>
-        </div>
-        <div class="row" style="margin-top:8px">
-          ${[["1", "fast"], ["2", "even"], ["4", "light"]].map(([s, label]) =>
-            `<button class="btn${screenTarget == s ? " on" : ""}"
-               data-speed="${s}">${s}s · ${label}</button>`).join("")}
-        </div>
-        <div class="row" style="margin-top:8px">
-          <button class="btn${overlaysOff ? " on" : ""}" data-overlay="${id}">
-            ${overlaysOff ? "Video included" : "Include the video"}</button>
-        </div>
-        <div class="row" style="margin-top:8px">
-          <button class="btn" data-snap="${id}">Screenshot</button>
-          ${[15, 30, 60].map(n => `<button class="btn" data-rec="${id}" data-sec="${n}">Record ${n}s</button>`).join("")}
-        </div>
-        <div class="note" id="cap-${id}"></div>
-        <div class="note" id="fps-${id}"></div></div>`;
-  }
 
   if (caps.includes("navigation")) {
     html += `<div class="surface" data-surface="${id}"><div class="ripple"></div>
@@ -419,16 +421,14 @@ function remoteBody(id) {
       ${button(id, "navigation", "menu", "Menu")}</div></div>`;
   }
 
+  html += toolStrip(id, d, caps, apps);
+
   if (caps.includes("media"))
     html += section("playback", `<div class="row">
       ${["prev,‹‹", "play,▶", "pause,❚❚", "next,››"].map(pair => {
         const [v, g] = pair.split(",");
         return button(id, "media", v, g);
       }).join("")}</div>`);
-
-  if (caps.includes("input_source") && apps.length)
-    html += section("open", `<div class="grid2">
-      ${apps.map(a => button(id, "input_source", a, a)).join("")}</div>`);
 
   if (caps.includes("temperature"))
     html += section("temperature", `<div class="prime">
@@ -446,51 +446,79 @@ function remoteBody(id) {
       html += section(label, `<div class="grid2">${options.map(o =>
         button(id, cap, o, o, state[cap] === o)).join("")}</div>`);
 
-  /* folded away until wanted - this is what stopped the screen sprawling */
-  if (caps.includes("numpad")) {
-    html += fold(id, "keypad", "number keypad");
-    if (folds[id + "keypad"])
-      html += `<div class="sect"><div class="keys">
-        ${[1,2,3,4,5,6,7,8,9].map(n =>
-            button(id, "numpad", String(n), String(n))).join("")}
-        ${button(id, "numpad", "backspace", "del", false, "lab")}
-        ${button(id, "numpad", "0", "0")}
-        ${button(id, "numpad", "enter", "ok", false, "lab")}
-      </div></div>`;
-  }
-
-  if (caps.includes("text")) {
-    html += fold(id, "text", "type on the screen");
-    if (folds[id + "text"])
-      html += `<div class="sect"><div class="type">
-        <input id="x-${id}" placeholder="password, search, anything"
-               autocapitalize="off" autocorrect="off" spellcheck="false">
-        <button data-send="${id}">Send</button></div>
-        <div class="micro" style="margin-top:9px">tap the microphone on the
-        keyboard to dictate</div></div>`;
-  }
-
-  if (caps.includes("power")) {
-    const left = d.sleep_remaining;
-    html += fold(id, "sleep", left != null
-      ? `sleep timer · ${Math.ceil(left / 60)} min left`
-      : "sleep timer");
-    if (folds[id + "sleep"])
-      html += `<div class="sect"><div class="row">
-        ${[15, 30, 60, 90].map(m =>
-          `<button class="btn" data-sleep="${id}" data-min="${m}">${m}</button>`
-        ).join("")}</div>
-        <div class="row" style="margin-top:8px">
-        <button class="btn" data-sleep="${id}" data-min="0">Cancel</button>
-        </div>
-        <div class="note" id="sl-${id}">${left != null
-          ? `switches off in ${Math.ceil(left / 60)} minutes`
-          : "counts down on the server, even with the phone off"}</div>
-      </div>`;
-  }
-
   html += `<div class="note" id="t-${id}"></div>`;
   return html;
+}
+
+const TV_IP = "192.168.100.8";
+const ICON = {
+  scr: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+  key: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>',
+  app: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>',
+  msg: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  inp: '<svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg>',
+};
+const QUICK_MSGS = ["Dinner is ready", "Come here", "Bedtime", "Phone call"];
+
+/* One row of icons; each opens a small panel under it instead of a long page. */
+function toolStrip(id, d, caps, apps) {
+  const isTv = d.ip === TV_IP || /living/i.test(d.name || "");
+  const chips = [];
+  if (caps.includes("screen")) chips.push(["scr", "Screen"]);
+  if (caps.includes("numpad") || caps.includes("text")) chips.push(["key", "Keys"]);
+  if (caps.includes("input_source") && apps.length) chips.push(["app", "Apps"]);
+  if (isTv) chips.push(["msg", "Message"], ["inp", "Input"]);
+  if (!chips.length) return "";
+  const open = folds[id + "tool"] || "";
+  let html = `<div class="strip">${chips.map(([k, label]) =>
+    `<button class="ch${open === k ? " on" : ""}" data-tool="${id}" data-k="${k}">
+       ${ICON[k]}<span>${label}</span></button>`).join("")}</div>`;
+  if (!chips.some(c => c[0] === open)) return html;
+
+  let body = "";
+  if (open === "scr") {
+    body = `<div class="screen" id="s-${id}"><div class="msg">tap refresh to look</div></div>
+      <div class="row sm"><button class="btn" data-shot="${id}">Refresh</button>
+        <button class="btn" data-watch="${id}">Keep watching</button>
+        <button class="btn" data-zoom="${id}">Zoom</button></div>
+      <div class="row sm">${["1", "2", "4"].map(n =>
+        `<button class="btn${screenTarget == n ? " on" : ""}" data-speed="${n}">${n}s</button>`).join("")}
+        <button class="btn${overlaysOff ? " on" : ""}" data-overlay="${id}">${overlaysOff ? "Video on" : "Video"}</button></div>
+      <div class="row sm"><button class="btn" data-snap="${id}">Photo</button>
+        ${[15, 30, 60].map(n => `<button class="btn" data-rec="${id}" data-sec="${n}">Rec ${n}s</button>`).join("")}</div>
+      <div class="note" id="cap-${id}"></div><div class="note" id="fps-${id}"></div>`;
+  } else if (open === "key") {
+    const both = caps.includes("numpad") && caps.includes("text");
+    const mode = both ? (folds[id + "keymode"] || "num") : (caps.includes("numpad") ? "num" : "txt");
+    if (both) body += `<div class="seg">${[["num", "Numbers"], ["txt", "Text"]].map(([m, l]) =>
+      `<button class="${mode === m ? "on" : ""}" data-keymode="${id}" data-m="${m}">${l}</button>`).join("")}</div>`;
+    if (mode === "num") body += `<div class="keys">
+        ${[1,2,3,4,5,6,7,8,9].map(n => button(id, "numpad", String(n), String(n))).join("")}
+        ${button(id, "numpad", "backspace", "del", false, "lab")}
+        ${button(id, "numpad", "0", "0")}
+        ${button(id, "numpad", "enter", "ok", false, "lab")}</div>`;
+    else body += `<div class="type"><input id="x-${id}" placeholder="password, search, anything"
+        autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button data-send="${id}">Send</button></div>`;
+  } else if (open === "app") {
+    body = `<div class="grid2">${apps.map(a => button(id, "input_source", a, a)).join("")}</div>`;
+  } else if (open === "msg") {
+    body = `<div class="grid2">${QUICK_MSGS.map(m =>
+        `<button class="btn" data-qmsg="${id}" data-text="${esc(m)}">${esc(m)}</button>`).join("")}</div>
+      <div class="type" style="margin-top:8px"><input id="m-${id}" maxlength="120"
+        placeholder="Or type a short message" autocorrect="off" spellcheck="false">
+        <button data-msgsend="${id}">Send</button></div>`;
+  } else if (open === "inp") {
+    let port = 2;
+    try { port = Number(localStorage.getItem("sw_port")) || 2; } catch (e) {}
+    body = `<div class="row">
+        <button class="tile" data-input="${id}" data-t="tv">${ICON.scr}<b>TV Home</b><small>Android</small></button>
+        <button class="tile" data-input="${id}" data-t="hdmi" id="sw-${id}">${ICON.inp}<b>Switch 2</b><small>HDMI ${port}</small></button></div>
+      <span class="micro" style="margin-top:10px;display:block">Switch is on port</span>
+      <div class="row sm">${[1, 2, 3].map(n =>
+        `<button class="btn${port === n ? " on" : ""}" data-port="${n}">HDMI ${n}</button>`).join("")}</div>`;
+  }
+  return html + `<div class="sheet" id="sheet-${id}"><div class="grip"></div>${body}</div>`;
 }
 
 const section = (label, inner) =>
@@ -1040,7 +1068,7 @@ function wireCommon() {
           body: JSON.stringify({ enabled: !turningOff }) });
         overlaysOff = turningOff;
         el.classList.toggle("on", overlaysOff);
-        el.textContent = overlaysOff ? "Video included" : "Include the video";
+        el.textContent = overlaysOff ? "Video on" : "Video";
         grabScreen(id);
       } catch (e) { alert(e.message); }
     };
@@ -1134,6 +1162,56 @@ function wireCommon() {
     field.onkeydown = ev => { if (ev.key === "Enter") submit(); };
   });
 
+  document.querySelectorAll("[data-tool]").forEach(el => {
+    el.onclick = () => {
+      const key = el.dataset.tool + "tool";
+      folds[key] = folds[key] === el.dataset.k ? "" : el.dataset.k;
+      render();
+      const sh = document.getElementById("sheet-" + el.dataset.tool);
+      if (sh) sh.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    };
+  });
+  document.querySelectorAll("[data-keymode]").forEach(el => {
+    el.onclick = () => { folds[el.dataset.keymode + "keymode"] = el.dataset.m; render(); };
+  });
+  document.querySelectorAll("[data-zoom]").forEach(el => {
+    el.onclick = () => zoomScreen(el.dataset.zoom);
+  });
+  document.querySelectorAll("[data-qmsg]").forEach(el => {
+    el.onclick = () => sendMsg(el.dataset.qmsg, el.dataset.text);
+  });
+  document.querySelectorAll("[data-msgsend]").forEach(el => {
+    const id = el.dataset.msgsend, f = document.getElementById("m-" + id);
+    const go = async () => { if (f.value.trim() && await sendMsg(id, f.value.trim())) f.value = ""; };
+    el.onclick = go;
+    f.onkeydown = ev => { if (ev.key === "Enter") go(); };
+  });
+  document.querySelectorAll("[data-port]").forEach(el => {
+    el.onclick = () => {
+      try { localStorage.setItem("sw_port", el.dataset.port); } catch (e) {}
+      document.querySelectorAll("[data-port]").forEach(o => o.classList.toggle("on", o === el));
+      const sw = document.querySelector("[data-t=hdmi] small");
+      if (sw) sw.textContent = "HDMI " + el.dataset.port;
+    };
+  });
+  document.querySelectorAll("[data-input]").forEach(el => {
+    el.onclick = async () => {
+      const id = el.dataset.input, d = dev(id);
+      let target = "home";
+      if (el.dataset.t === "hdmi") {
+        let port = 2;
+        try { port = Number(localStorage.getItem("sw_port")) || 2; } catch (e) {}
+        target = "hdmi" + port;
+      }
+      document.querySelectorAll("[data-input]").forEach(o => o.classList.toggle("on", o === el));
+      try {
+        await api(`/api/devices/${id}/input`, { method: "POST",
+          body: JSON.stringify({ ip: d && d.ip, target }) });
+        say("t-" + id, target === "home" ? "TV Home" : "Switched to " + target.toUpperCase());
+      } catch (e) { say("t-" + id, e.message, true); }
+    };
+  });
+
   document.querySelectorAll("[data-pair]").forEach(el => {
     el.onclick = () => pair(el.dataset.pair);
   });
@@ -1154,6 +1232,38 @@ let screenTarget = "2";       // seconds the user asked for
    requests on top of each other until everything jammed. So the next frame
    is requested only once the previous one has landed, and the gap shrinks
    to whatever the hardware can actually sustain. */
+async function sendMsg(id, text) {
+  try {
+    await tv("note", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ img: "", text }) });
+    say("t-" + id, "Sent to the TV");
+    return true;
+  } catch (e) { say("t-" + id, e.message, true); return false; }
+}
+
+/* Full-phone view: the frame is turned sideways so the text on the television is big enough to read. */
+async function zoomScreen(id) {
+  if (!document.querySelector(`#s-${id} img`)) await grabScreen(id, true);
+  const ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:#000;z-index:300;overflow:hidden";
+  ov.innerHTML = `<div style="position:absolute;top:0;left:100%;width:100vh;height:100vw;transform-origin:top left;transform:rotate(90deg);display:flex;align-items:center;justify-content:center">
+    <img alt="television screen" style="max-width:100%;max-height:100%">
+    <div style="position:absolute;bottom:8px;font:11px var(--mono);letter-spacing:.12em;color:#5A6478">TAP TO CLOSE</div></div>`;
+  document.body.appendChild(ov);
+  const img = ov.querySelector("img");
+  const copy = () => {
+    const src = document.querySelector(`#s-${id} img`);
+    if (src && src.src !== img.src) img.src = src.src;
+  };
+  copy();
+  let n = 0;
+  const timer = setInterval(() => {
+    if (!watching && ++n % 4 === 0) grabScreen(id, true);
+    copy();
+  }, 500);
+  ov.onclick = () => { clearInterval(timer); ov.remove(); };
+}
+
 async function grabScreen(id, quiet) {
   const box = document.getElementById("s-" + id);
   if (!box) return 0;

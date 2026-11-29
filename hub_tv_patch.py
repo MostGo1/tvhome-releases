@@ -166,10 +166,51 @@ def api_longpress(dev_id):
     app = app.replace('@app.route("/api/audit")', lp + '@app.route("/api/audit")', 1)
     open(APP, "w").write(app)
 
+if "def api_input(" not in app:
+    inp = r'''
+# ---- Switch the TV input: TV Home (launcher) or an HDMI port (adb, passthrough input) ----
+@app.route("/api/devices/<dev_id>/input", methods=["POST"])
+@require_token
+def api_input(dev_id):
+    import re, shutil, subprocess
+    data = request.get_json(silent=True) or {}
+    ip = _rec_ip(data.get("ip"))
+    adb = shutil.which("adb")
+    target = str(data.get("target") or "")
+    if not ip or not re.fullmatch(r"home|hdmi[1-4]", target):
+        return jsonify({"error": "bad request"}), 400
+    if not adb:
+        return jsonify({"error": "adb is not installed on the hub"}), 501
+    tgt = ip + ":5555"
+    try:
+        subprocess.run([adb, "connect", tgt], timeout=8, capture_output=True)
+        if target == "home":
+            cmd = "input keyevent 3"
+        else:
+            port = target[-1]
+            dump = subprocess.run([adb, "-s", tgt, "shell", "dumpsys", "tv_input"],
+                                  timeout=15, capture_output=True, text=True).stdout
+            m = re.search(r"TvInputHardwareInfo \{id=(\d+), type=9[^}]*hdmi_port=" + port + r"\b", dump)
+            if not m:
+                return jsonify({"error": "HDMI " + port + " was not found on the TV"}), 404
+            cmd = ("am start -a android.intent.action.VIEW -d "
+                   "content://android.media.tv/passthrough/"
+                   "com.tcl.tvinput%2F.passthroughinput.TvPassThroughService%2FHW" + m.group(1))
+        r = subprocess.run([adb, "-s", tgt, "shell", cmd], timeout=10, capture_output=True)
+        if r.returncode != 0:
+            return jsonify({"error": "the TV refused the switch"}), 502
+    except Exception as e:
+        return jsonify({"error": "could not switch: " + str(e)}), 502
+    return jsonify({"ok": True})
+
+'''
+    app = app.replace('@app.route("/api/audit")', inp + '@app.route("/api/audit")', 1)
+    open(APP, "w").write(app)
+
 open(HTML, "w").write(new)
 
 subprocess.call(["pkill", "-f", "[v]env/bin/python3 app.py"])
 time.sleep(1)
 subprocess.Popen(["venv/bin/python3", "app.py"], cwd="/opt/hub", stdout=open("/opt/hub/hub.log", "ab"), stderr=subprocess.STDOUT, start_new_session=True)
-print("Routes installed:", sum(open(APP).read().count(n) for n in ("def api_tv(", "def api_screenrec(", "def api_screenrec_file(", "def api_longpress(")), "of 4")
+print("Routes installed:", sum(open(APP).read().count(n) for n in ("def api_tv(", "def api_screenrec(", "def api_screenrec_file(", "def api_longpress(", "def api_input(")), "of 5")
 print("Done. Backups end with .bak-" + stamp + ". Open the God Remote app and pull down to reload.")

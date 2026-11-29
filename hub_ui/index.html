@@ -155,28 +155,41 @@ button{font-family:inherit}
 /* ---------------- tool strip ---------------- */
 .rocker .val[role=button]{cursor:pointer}
 .rocker .val.muted{color:var(--signal);text-decoration:line-through;opacity:.8}
-.strip{display:flex;gap:6px;margin:0 0 12px}
-.ch{flex:1;min-width:0;height:58px;border-radius:14px;border:1px solid var(--edge);
+.tp-strip{display:flex;gap:6px;margin:0 0 12px}
+.tp-ch{flex:1;min-width:0;height:58px;border-radius:14px;border:1px solid var(--edge);
   background:var(--surface);color:#C9CED8;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:3px;font-size:11px;padding:0}
-.ch svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.ch.on{background:var(--signal);border-color:var(--signal);color:#0B0E14}
-.sheet{border-radius:16px;border:1px solid var(--edge);background:var(--raised);padding:8px 10px 10px;margin:0 0 14px}
-.grip{width:34px;height:4px;border-radius:2px;background:#2A3242;margin:0 auto 8px}
-.sheet .row.sm{margin-top:8px}
-.sheet .btn{min-height:42px;font-size:13px;padding:0 4px}
-.sheet .keys .btn{min-height:44px;font-size:17px}
-.sheet .type input,.sheet .type button{height:44px}
-.sheet .screen{margin-bottom:0}
-.seg{display:flex;gap:4px;background:var(--bg,#0B0E14);border:1px solid var(--edge);border-radius:11px;padding:3px;margin-bottom:8px}
-.seg button{flex:1;height:32px;border-radius:8px;border:none;background:none;color:#8A93A6;font-size:13px}
-.seg button.on{background:var(--surface);color:var(--signal)}
-.tile{flex:1;height:86px;border-radius:14px;border:1px solid var(--edge);background:var(--surface);
+.tp-ch svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tp-ch.on{background:var(--signal);border-color:var(--signal);color:#0B0E14}
+.tp-panel{border-radius:16px;border:1px solid var(--edge);background:var(--raised);padding:8px 10px 10px;margin:0 0 14px}
+.tp-grip{width:34px;height:4px;border-radius:2px;background:#2A3242;margin:0 auto 8px}
+.tp-panel .tp-row{margin-top:8px}
+.tp-panel .btn{min-height:42px;font-size:13px;padding:0 4px}
+.tp-panel .keys .btn{min-height:44px;font-size:17px}
+.tp-panel .type input,.tp-panel .type button{height:44px}
+.tp-panel .screen{margin-bottom:0}
+.tp-seg{display:flex;gap:4px;background:var(--bg,#0B0E14);border:1px solid var(--edge);border-radius:11px;padding:3px;margin-bottom:8px}
+.tp-seg button{flex:1;height:32px;border-radius:8px;border:none;background:none;color:#8A93A6;font-size:13px}
+.tp-seg button.on{background:var(--surface);color:var(--signal)}
+.tp-tile{flex:1;height:86px;border-radius:14px;border:1px solid var(--edge);background:var(--surface);
   color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px}
-.tile svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.tile b{font-weight:500}.tile small{font-size:11px;color:#8A93A6}
-.tile.on{border-color:var(--signal);color:var(--signal)}
+.tp-tile svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tp-tile b{font-weight:500}.tp-tile small{font-size:11px;color:#8A93A6}
+.tp-tile.on{border-color:var(--signal);color:var(--signal)}
 
+.tp-panel .keys .btn{height:44px;min-height:44px;padding:0}
+.tp-panel .keys{gap:6px}
+.tp-panel .keys .btn.lab{font-size:12px}
+.tp-panel .keys{align-items:start}
+.tp-panel .keys .btn{align-self:start;margin:0;width:100%}
+.rocker .val{display:flex;align-items:center;justify-content:center;gap:6px}
+.rocker .val .spk{width:17px;height:17px;flex:none;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rocker .val.muted .spk{stroke:var(--signal)}
+.rocker .val.muted span{text-decoration:line-through;opacity:.55}
+.rocker .val.muted{text-decoration:none}
+.power{min-height:100px}
+.prime{margin-bottom:12px}
+.surface{height:170px}
 /* ---------------- generic rows ---------------- */
 .sect{margin-bottom:20px}
 .sect .micro{margin-bottom:9px;display:block}
@@ -392,11 +405,12 @@ function remoteBody(id) {
     if (hasVol)
       html += `<div class="rocker">
         <button data-vol="up" data-dev="${id}">+</button>
-        <div class="val${state.mute ? " muted" : ""}" id="o-${id}-volume"${
+        <div class="val${state.mute ? " muted" : ""}"${
           caps.includes("mute") ? ` data-dev="${id}" data-cap="mute"
             data-val="${esc(JSON.stringify(!state.mute))}" role="button"
             aria-label="${state.mute ? "Unmute" : "Mute"}"` : ""}>${
-          state.volume ?? (state.volume_relative ? "vol" : "–")}</div>
+          caps.includes("mute") ? (state.mute ? SPK_OFF : SPK_ON) : ""}<span id="o-${id}-volume">${
+          state.volume ?? (state.volume_relative ? "vol" : "–")}</span></div>
         <button data-vol="down" data-dev="${id}">−</button>
       </div>`;
     html += `</div>`;
@@ -451,6 +465,8 @@ function remoteBody(id) {
 }
 
 const TV_IP = "192.168.100.8";
+const SPK_ON = '<svg class="spk" viewBox="0 0 24 24"><path d="M15 8a5 5 0 0 1 0 8M17.7 5a9 9 0 0 1 0 14M6 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l3.5-4.5A.8.8 0 0 1 11 5.5v13a.8.8 0 0 1-1.5.5L6 15"/></svg>';
+const SPK_OFF = '<svg class="spk" viewBox="0 0 24 24"><path d="M6 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l3.5-4.5A.8.8 0 0 1 11 5.5v13a.8.8 0 0 1-1.5.5L6 15M16 10l4 4m0-4l-4 4"/></svg>';
 const ICON = {
   scr: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
   key: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>',
@@ -470,27 +486,27 @@ function toolStrip(id, d, caps, apps) {
   if (isTv) chips.push(["msg", "Message"], ["inp", "Input"]);
   if (!chips.length) return "";
   const open = folds[id + "tool"] || "";
-  let html = `<div class="strip">${chips.map(([k, label]) =>
-    `<button class="ch${open === k ? " on" : ""}" data-tool="${id}" data-k="${k}">
+  let html = `<div class="tp-strip">${chips.map(([k, label]) =>
+    `<button class="tp-ch${open === k ? " on" : ""}" data-tool="${id}" data-k="${k}">
        ${ICON[k]}<span>${label}</span></button>`).join("")}</div>`;
   if (!chips.some(c => c[0] === open)) return html;
 
   let body = "";
   if (open === "scr") {
     body = `<div class="screen" id="s-${id}"><div class="msg">tap refresh to look</div></div>
-      <div class="row sm"><button class="btn" data-shot="${id}">Refresh</button>
+      <div class="row tp-row"><button class="btn" data-shot="${id}">Refresh</button>
         <button class="btn" data-watch="${id}">Keep watching</button>
         <button class="btn" data-zoom="${id}">Zoom</button></div>
-      <div class="row sm">${["1", "2", "4"].map(n =>
+      <div class="row tp-row">${["1", "2", "4"].map(n =>
         `<button class="btn${screenTarget == n ? " on" : ""}" data-speed="${n}">${n}s</button>`).join("")}
         <button class="btn${overlaysOff ? " on" : ""}" data-overlay="${id}">${overlaysOff ? "Video on" : "Video"}</button></div>
-      <div class="row sm"><button class="btn" data-snap="${id}">Photo</button>
+      <div class="row tp-row"><button class="btn" data-snap="${id}">Photo</button>
         ${[15, 30, 60].map(n => `<button class="btn" data-rec="${id}" data-sec="${n}">Rec ${n}s</button>`).join("")}</div>
       <div class="note" id="cap-${id}"></div><div class="note" id="fps-${id}"></div>`;
   } else if (open === "key") {
     const both = caps.includes("numpad") && caps.includes("text");
     const mode = both ? (folds[id + "keymode"] || "num") : (caps.includes("numpad") ? "num" : "txt");
-    if (both) body += `<div class="seg">${[["num", "Numbers"], ["txt", "Text"]].map(([m, l]) =>
+    if (both) body += `<div class="tp-seg">${[["num", "Numbers"], ["txt", "Text"]].map(([m, l]) =>
       `<button class="${mode === m ? "on" : ""}" data-keymode="${id}" data-m="${m}">${l}</button>`).join("")}</div>`;
     if (mode === "num") body += `<div class="keys">
         ${[1,2,3,4,5,6,7,8,9].map(n => button(id, "numpad", String(n), String(n))).join("")}
@@ -507,18 +523,19 @@ function toolStrip(id, d, caps, apps) {
         `<button class="btn" data-qmsg="${id}" data-text="${esc(m)}">${esc(m)}</button>`).join("")}</div>
       <div class="type" style="margin-top:8px"><input id="m-${id}" maxlength="120"
         placeholder="Or type a short message" autocorrect="off" spellcheck="false">
-        <button data-msgsend="${id}">Send</button></div>`;
+        <button data-msgsend="${id}">Send</button></div>
+      <div class="row tp-row"><button class="btn" onclick="window.openNote && openNote()">Draw a note</button></div>`;
   } else if (open === "inp") {
     let port = 2;
     try { port = Number(localStorage.getItem("sw_port")) || 2; } catch (e) {}
     body = `<div class="row">
-        <button class="tile" data-input="${id}" data-t="tv">${ICON.scr}<b>TV Home</b><small>Android</small></button>
-        <button class="tile" data-input="${id}" data-t="hdmi" id="sw-${id}">${ICON.inp}<b>Switch 2</b><small>HDMI ${port}</small></button></div>
+        <button class="tp-tile" data-input="${id}" data-t="tv">${ICON.scr}<b>TV Home</b><small>Android</small></button>
+        <button class="tp-tile" data-input="${id}" data-t="hdmi" id="sw-${id}">${ICON.inp}<b>Switch 2</b><small>HDMI ${port}</small></button></div>
       <span class="micro" style="margin-top:10px;display:block">Switch is on port</span>
-      <div class="row sm">${[1, 2, 3].map(n =>
+      <div class="row tp-row">${[1, 2, 3].map(n =>
         `<button class="btn${port === n ? " on" : ""}" data-port="${n}">HDMI ${n}</button>`).join("")}</div>`;
   }
-  return html + `<div class="sheet" id="sheet-${id}"><div class="grip"></div>${body}</div>`;
+  return html + `<div class="tp-panel" id="sheet-${id}"><div class="tp-grip"></div>${body}</div>`;
 }
 
 const section = (label, inner) =>

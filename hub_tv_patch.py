@@ -247,10 +247,44 @@ def api_clean(dev_id):
     app = app.replace('@app.route("/api/audit")', cl + '@app.route("/api/audit")', 1)
     open(APP, "w").write(app)
 
+if "def api_agenda(" not in app:
+    ag = r"""
+# ---- Agenda drop box: the iPhone sends here (always on); the TV picks it up when it wakes ----
+@app.route("/api/agenda", methods=["GET", "POST"])
+def api_agenda():
+    import json as _json, time as _time, urllib.request as _u
+    if request.args.get("k") != "__KEY__":
+        return jsonify({"ok": False, "error": "wrong key"}), 403
+    store = "/opt/hub/tv_agenda.json"
+    if request.method == "GET":
+        try:
+            return app.response_class(open(store).read(), mimetype="application/json")
+        except Exception:
+            return jsonify({"ts": 0, "body": "{}"})
+    body = request.get_data(as_text=True) or "{}"
+    try:
+        _json.loads(body)
+    except Exception:
+        return jsonify({"ok": False, "error": "not JSON"}), 400
+    with open(store, "w") as f:
+        _json.dump({"ts": int(_time.time()), "body": body}, f)
+    delivered = False
+    try:  # if the TV is on right now, hand it over at once
+        req = _u.Request("http://__TV__:8766/agenda?k=__KEY__", data=body.encode("utf-8"), method="POST")
+        with _u.urlopen(req, timeout=4) as r:
+            delivered = r.status == 200
+    except Exception:
+        pass
+    return jsonify({"ok": True, "delivered_now": delivered})
+
+""".replace("__KEY__", KEY).replace("__TV__", TV)
+    app = app.replace('@app.route("/api/audit")', ag + '@app.route("/api/audit")', 1)
+    open(APP, "w").write(app)
+
 open(HTML, "w").write(new)
 
 subprocess.call(["pkill", "-f", "[v]env/bin/python3 app.py"])
 time.sleep(1)
 subprocess.Popen(["venv/bin/python3", "app.py"], cwd="/opt/hub", stdout=open("/opt/hub/hub.log", "ab"), stderr=subprocess.STDOUT, start_new_session=True)
-print("Routes installed:", sum(open(APP).read().count(n) for n in ("def api_tv(", "def api_screenrec(", "def api_screenrec_file(", "def api_longpress(", "def api_input(", "def api_clean(")), "of 6")
+print("Routes installed:", sum(open(APP).read().count(n) for n in ("def api_tv(", "def api_screenrec(", "def api_screenrec_file(", "def api_longpress(", "def api_input(", "def api_clean(", "def api_agenda(")), "of 7")
 print("Done. Backups end with .bak-" + stamp + ". Open the God Remote app and pull down to reload.")

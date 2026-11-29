@@ -1819,11 +1819,14 @@ boot();
 #tvnote .q{display:flex;align-items:center;gap:8px}
 #tvnote .q>button.m{flex:1;min-height:50px;border-radius:14px;border:1px solid #262E3D;background:#151A24;color:#E9E7E2;font-size:16px;text-align:left;padding:0 14px}
 #tvnote .q input{flex:1;height:48px;border-radius:12px;border:1px solid #262E3D;background:#151A24;color:#E9E7E2;font-size:16px;padding:0 12px;min-width:0}
+#tvnote textarea{width:100%;box-sizing:border-box;border-radius:14px;border:1px solid #262E3D;background:#151A24;color:#E9E7E2;font:inherit;font-size:17px;padding:12px 14px;resize:none;display:block}
+#tvnote .ql{font-family:ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#79839A;margin:18px 0 8px}
+#tvnote .rm{width:100%;height:46px;margin-top:16px;border-radius:14px;border:1px solid #3A2A2A;background:transparent;color:#FF8A7A;font-size:15px}
 #tvnote .edit{display:block;margin:12px auto 0;background:none;border:0;color:#FFA23A;font-size:14px}
 </style>
 <div id="tvnote">
  <div class="hd"><h2>Note on the TV</h2><button class="ic" id="tn-x" aria-label="Close">✕</button></div>
- <div class="seg"><button id="tn-md" class="on">Draw</button><button id="tn-mt">Quick messages</button></div>
+ <div class="seg"><button id="tn-md" class="on">Draw</button><button id="tn-mt">Type</button></div>
  <div id="tn-draw">
   <canvas id="tn-cv" width="960" height="540"></canvas>
   <div class="cols" id="tn-cols"></div>
@@ -1834,7 +1837,12 @@ boot();
    <button class="tb" data-w="14" aria-label="Thick"><i style="width:15px;height:15px"></i></button></div>
   <button class="send" id="tn-send">Send to TV</button>
  </div>
- <div id="tn-type" style="display:none"><div class="qm" id="tn-q"></div><button class="edit" id="tn-ed">Edit messages</button></div>
+ <div id="tn-type" style="display:none">
+  <textarea id="tn-tx" maxlength="120" rows="3" placeholder="Write a message"></textarea>
+  <button class="send" id="tn-tsend" style="margin-top:10px">Send to TV</button>
+  <div class="ql">Quick messages</div>
+  <div class="qm" id="tn-q"></div><button class="edit" id="tn-ed">Edit messages</button></div>
+ <button class="rm" id="tn-rm">Remove the note from the TV</button>
  <p class="st" id="tn-st"></p>
 </div>
 <script>
@@ -1860,6 +1868,12 @@ function post(img,text){
  return fetch('/api/tv/note',{method:'POST',headers:{'X-Hub-Token':token,'Content-Type':'application/json'},body:JSON.stringify({img:img,text:text})})
  .then(function(r){return r.json()}).then(function(j){if(j.ok){say('Sent to the TV');if(window.loadTv)loadTv();return true}say('Could not reach the TV');return false})
  .catch(function(){say('Could not send');return false})}
+$('tn-tsend').onclick=function(){var t=$('tn-tx').value.trim();if(!t){say('Write something first');return}
+ post('',t).then(function(ok){if(ok)$('tn-tx').value=''})};
+$('tn-rm').onclick=function(){say('Removing…');
+ fetch('/api/tv/cmd',{method:'POST',headers:{'X-Hub-Token':token,'Content-Type':'application/json'},body:JSON.stringify({a:'clearnote',v:''})})
+ .then(function(r){return r.json()}).then(function(j){say(j.ok?'Removed from the TV':'Could not reach the TV');if(j.ok&&window.loadTv)loadTv()})
+ .catch(function(){say('Could not reach the TV')})};
 $('tn-send').onclick=function(){
  if(!drawn){say('Draw something first');return}
  post(cv.toDataURL('image/png'),'').then(function(ok){if(ok){x.clearRect(0,0,cv.width,cv.height);hist=[];drawn=false}})};

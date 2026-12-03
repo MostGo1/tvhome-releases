@@ -227,6 +227,16 @@ button{font-family:inherit}
 .hm-st span{font-family:var(--mono);font-size:13px;min-width:24px;text-align:center}
 .hm-pw{width:42px;height:42px;border-radius:50%;border:1.5px solid var(--edge);background:var(--raised);color:var(--muted);display:flex;align-items:center;justify-content:center;padding:0;flex:none}
 .hm-pw.on{border-color:var(--signal);background:rgba(255,162,58,.1);color:var(--signal)}
+.hm-stat{border:1px solid var(--edge);border-radius:14px;padding:2px 12px}
+.hm-sr{display:flex;align-items:center;gap:8px;min-height:40px;font-size:13px;color:#C9CED8;border-bottom:1px solid var(--edge)}
+.hm-sr:last-child{border-bottom:0}
+.hm-sr>span:first-child{flex:1;color:#8A93A6}
+.hm-sr .v{display:flex;align-items:center;gap:6px;color:#E8EBF2}
+.hm-sr .hm-small{margin-left:4px}
+.hm-dot{width:8px;height:8px;border-radius:50%;background:#8A93A6;display:inline-block}
+.hm-dot.ok,.hm-dot.on{background:#3FB950}
+.hm-dot.warn{background:#E3B341}
+.hm-dot.bad{background:#E5534B}
 .hm-chips{display:flex;gap:6px;flex-wrap:wrap;margin:-6px 0 8px}
 .hm-chip{font-size:11px;border:1px solid var(--edge);background:var(--surface);color:#C9CED8;border-radius:12px;padding:4px 9px;display:flex;align-items:center;gap:5px}
 .hm-chip .hi{width:13px;height:13px;color:var(--signal)}
@@ -754,6 +764,19 @@ async function runPreset(kind) {
   } catch (e) { out(e.message, true); }
 }
 
+function statusCard(s) {
+  if (!s) return "";
+  const ap = String(s.airplay || "");
+  const apState = /^off/.test(ap) ? ["bad", "Off"] : /error:/.test(ap) ? ["warn", "Problem"] : /^playing/.test(ap) ? ["on", "Playing"] : ["ok", "Ready"];
+  const free = s.free_mb >= 0 ? (s.free_mb >= 1024 ? (s.free_mb / 1024).toFixed(1) + " GB" : s.free_mb + " MB") : "";
+  const row = (l, v, dot, extra) => `<div class="hm-sr"><span>${l}</span><span class="v">${dot ? `<i class="hm-dot ${dot}"></i>` : ""}${v}</span>${extra || ""}</div>`;
+  return `<div class="hm-sep"></div><span class="micro sm">Status</span><div class="hm-stat">
+    ${row("Launcher", "Build " + esc(s.build || "?"), "", `<button class="hm-ghost hm-small" id="t-update">${hi("refresh")}Update now</button>`)}
+    ${free ? row("Free space", free, free && s.free_mb < 1024 ? "warn" : "") : ""}
+    ${row("AirPlay", apState[1], apState[0])}
+    ${row("Agenda", s.agenda ? "Sent " + esc(s.agenda) : "Not sent yet", s.agenda ? "" : "warn")}</div>`;
+}
+
 function tvCardInner(d) {
   const s = tvStatus, st = d.state || {}, caps = d.capabilities || [];
   const on = d.online !== false && st.power;
@@ -761,8 +784,6 @@ function tvCardInner(d) {
     `<button class="${String(cur) === String(v) ? "on" : ""}" data-${attr}="${v}">${l}</button>`).join("")}</div>`;
   let h = `<div class="hm-tvhead"><div class="t"><b>${esc(d.name)}</b><div class="hm-chips">
       <span class="hm-chip${on ? " lit" : " off"}">${d.online === false ? "Offline" : on ? "On" : "Off"}</span>
-      ${s && s.agenda ? `<span class="hm-chip">${hi("cal")}Agenda ${esc(s.agenda)}</span>` : ""}
-      ${s && s.build ? `<span class="hm-chip">${hi("build")}Build ${esc(s.build)}</span>` : ""}
       ${s === false ? `<span class="hm-chip off">Launcher not answering</span>` : ""}
       ${s && s.tts && /arabic missing/.test(s.tts) ? `<span class="hm-chip off">Arabic voice missing</span>` : ""}
       ${s && s.tts && /no speech engine/.test(s.tts) ? `<span class="hm-chip off">No reading voice</span>` : ""}</div></div>
@@ -796,6 +817,7 @@ function tvCardInner(d) {
     <div class="hm-sep"></div><div class="hm-row"><div style="flex:1;min-width:0"><span class="micro sm" style="margin:0">Storage</span>
       <div class="micro" id="t-cleaninfo" style="margin:3px 0 0;text-transform:none;letter-spacing:0">${esc(cleanInfo())}</div></div>
       <button class="hm-ghost hm-small" id="t-clean" data-dev="${d.id}">${hi("trash")}Clean now</button></div>
+    ${statusCard(s)}
     <div class="note" id="tv-st" style="margin-bottom:0"></div>`;
   return h;
 }
@@ -941,6 +963,16 @@ function wireTv() {
     if (el) el.onclick = async () => {
       try { await fn(); if (okText) say("tv-st", okText); } catch (e) { say("tv-st", e.message, true); }
     };
+  };
+  const ub = document.getElementById("t-update");
+  if (ub) ub.onclick = async () => {
+    ub.disabled = true; say("tv-st", "Checking for a new build…");
+    try {
+      const r = await tvCmd("update");
+      say("tv-st", r.state === "installing" ? `Installing build ${r.build}. The launcher restarts in a minute.`
+        : r.state === "latest" ? `Already on the newest build (${r.build}).` : "Could not reach GitHub from the TV.", r.state === "unreachable");
+    } catch (e) { say("tv-st", e.message, true); }
+    ub.disabled = false;
   };
   act("t-note", async () => openNote());
   act("t-clearnote", async () => { await tvCmd("clearnote"); loadTv(); }, "Note removed");

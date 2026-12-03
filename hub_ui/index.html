@@ -852,7 +852,8 @@ function tvSystemTab(d) {
       ${row("Free space", free || "–", free && s.free_mb < 1024 ? "warn" : "", `<button class="hm-ghost hm-small" id="t-clean" data-dev="${d.id}">${hi("trash")}Clean now</button>`)}
       ${row("AirPlay", ap[1], ap[0])}
       ${row("Agenda", s.agenda ? "Sent " + esc(s.agenda) : "Not sent yet", s.agenda ? "" : "warn")}
-      ${row("Reading voice", vo[1], vo[0])}</div>
+      ${row("Reading voice", vo[1], vo[0])}
+      ${row("Restart", "TV", "", `<button class="hm-ghost hm-small" id="t-reboot" data-dev="${d.id}">${hi("power")}Restart TV</button>`)}</div>
       <div class="micro" id="t-cleaninfo" style="margin:10px 0 0;text-transform:none;letter-spacing:0">${esc(cleanInfo())}</div></div>
     <div class="note" id="tv-st"></div>`;
 }
@@ -1050,6 +1051,17 @@ function wireTv() {
   act("t-adtest", async () => { await tvCmd("adhantest"); }, "Playing on the TV");
   act("t-adstop", async () => { await tvCmd("adhanstop"); loadTv(); }, "Stopped");
   act("t-adclear", async () => { if (!confirm("Remove the adhan sound from the TV?")) return; await tvCmd("adhanclear"); loadTv(); }, "Adhan removed");
+  const rbt = document.getElementById("t-reboot");
+  if (rbt) rbt.onclick = async () => {
+    if (!confirm("Restart the TV now? It goes dark and comes back in about a minute.")) return;
+    const d = dev(rbt.dataset.dev); rbt.disabled = true;
+    say("tv-st", "Restarting the TV…");
+    try {
+      await api(`/api/devices/${rbt.dataset.dev}/reboot`, { method: "POST", body: JSON.stringify({ ip: d.ip }) });
+      say("tv-st", "Restart sent. The TV is back in about a minute.");
+    } catch (e) { say("tv-st", e.message, true); }
+    rbt.disabled = false;
+  };
   const ub = document.getElementById("t-update");
   if (ub) ub.onclick = async () => {
     ub.disabled = true; say("tv-st", "Checking for a new build…");

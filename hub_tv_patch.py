@@ -253,6 +253,34 @@ def api_clean(dev_id):
     app = app.replace('@app.route("/api/audit")', cl + '@app.route("/api/audit")', 1)
     open(APP, "w").write(app)
 
+if "def api_reboot(" not in app:
+    rb = r"""
+# ---- Restart the TV (adb reboot, only when asked) ----
+@app.route("/api/devices/<dev_id>/reboot", methods=["POST"])
+@require_token
+def api_reboot(dev_id):
+    import shutil, subprocess
+    data = request.get_json(silent=True) or {}
+    ip = _rec_ip(data.get("ip"))
+    adb = shutil.which("adb")
+    if not ip:
+        return jsonify({"error": "bad request"}), 400
+    if not adb:
+        return jsonify({"error": "adb is not installed on the hub"}), 501
+    tgt = ip + ":5555"
+    try:
+        subprocess.run([adb, "connect", tgt], timeout=8, capture_output=True)
+        r = subprocess.run([adb, "-s", tgt, "reboot"], timeout=15, capture_output=True, text=True)
+        if r.returncode != 0 and "error" in (r.stdout + r.stderr).lower():
+            return jsonify({"error": "the TV did not answer (is it on?)"}), 502
+    except Exception as e:
+        return jsonify({"error": "could not restart: " + str(e)}), 502
+    return jsonify({"ok": True})
+
+"""
+    app = app.replace('@app.route("/api/audit")', rb + '@app.route("/api/audit")', 1)
+    open(APP, "w").write(app)
+
 if "def api_agenda(" not in app:
     ag = r"""
 # ---- Agenda drop box: the iPhone sends here (always on); the TV picks it up when it wakes ----
@@ -292,5 +320,5 @@ open(HTML, "w").write(new)
 subprocess.call(["pkill", "-f", "[v]env/bin/python3 app.py"])
 time.sleep(1)
 subprocess.Popen(["venv/bin/python3", "app.py"], cwd="/opt/hub", stdout=open("/opt/hub/hub.log", "ab"), stderr=subprocess.STDOUT, start_new_session=True)
-print("Routes installed:", sum(open(APP).read().count(n) for n in ("def api_tv(", "def api_screenrec(", "def api_screenrec_file(", "def api_longpress(", "def api_input(", "def api_clean(", "def api_agenda(")), "of 7")
+print("Routes installed:", sum(open(APP).read().count(n) for n in ("def api_tv(", "def api_screenrec(", "def api_screenrec_file(", "def api_longpress(", "def api_input(", "def api_clean(", "def api_reboot(", "def api_agenda(")), "of 8")
 print("Done. Backups end with .bak-" + stamp + ". Open the God Remote app and pull down to reload.")

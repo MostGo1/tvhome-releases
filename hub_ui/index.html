@@ -261,6 +261,18 @@ button{font-family:inherit}
 .hm-src.on .rd{border-color:var(--signal);background:radial-gradient(var(--signal) 45%,transparent 50%)}
 .hm-sub{margin:6px 0 6px;padding:8px;border-radius:12px;background:var(--bg,#0B0E14);border:1px solid var(--edge)}
 .hm-pills{display:flex;gap:6px;margin-top:6px}
+.hm-dv,.hm-tv.card{margin-bottom:10px}
+.hm-row .hm-pills{flex:none;width:132px}
+.hm-line{display:block;width:100%;text-align:left;background:none;border:0;padding:14px 2px 6px;color:var(--muted)}
+.devbar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.devbar .chips{flex:1;min-width:0;margin:0}
+.subtabs{display:flex;gap:2px;padding:3px;border-radius:14px;border:1px solid var(--edge);background:var(--surface);margin-bottom:12px}
+.subtabs button{flex:1;min-width:0;height:38px;border-radius:11px;border:1px solid transparent;background:none;color:var(--muted);font-size:13px;white-space:nowrap}
+.subtabs button.on{border-color:var(--signal);color:var(--signal);background:rgba(255,162,58,.09)}
+.setlist{padding:0 4px 0 0;margin-bottom:10px}
+.setrow{display:flex;align-items:center;border-bottom:1px solid var(--edge);padding-right:6px}
+.setrow:last-child{border-bottom:0}
+.setrow .tile{border:none;background:none;margin:0;padding:14px 12px 14px 14px;flex:1;min-width:0}
 .hm-tvhead{display:flex;align-items:flex-start;gap:10px}
 .hm-tvhead .t{flex:1;min-width:0}
 .hm-tvhead b{font-weight:500;font-size:16px;display:block;margin-bottom:6px}
@@ -419,7 +431,7 @@ try { token = localStorage.getItem(KEY) || ""; } catch (e) {}
 let devices = [];
 let scenesList = [];
 let recording = { active: false, captured: 0 };
-let view = { tab: "home", id: null };
+let view = { tab: "home", id: null, sub: "control" };
 let folds = {};
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g,
@@ -681,7 +693,7 @@ function offerSave(id, blob, name, kind) {
 }
 
 /* ================================================================ tabs */
-const TABS = [["home", "Home", "⌂"], ["remote", "Remote", "◎"], ["devices", "Devices", "☰"]];
+const TABS = [["home", "Home", "⌂"], ["remote", "Remote", "◎"], ["devices", "Settings", "⚙︎"]];
 
 function greeting() {
   const h = new Date().getHours();
@@ -706,6 +718,7 @@ const HI = {
   build: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>',
   pad: '<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="2.5"/>',
   trash: '<path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  next: '<path d="M9 6l6 6-6 6"/>',
 };
 const hi = n => `<svg class="hi" viewBox="0 0 24 24" aria-hidden="true">${HI[n]}</svg>`;
 const swPort = () => { try { return Number(localStorage.getItem("sw_port")) || 2; } catch (e) { return 2; } };
@@ -770,7 +783,7 @@ function adhanCard(s) {
   const names = [["Fajr", "Fajr"], ["Dhuhr", "Dhuhr"], ["Asr", "Asr"], ["Maghrib", "Maghrib"], ["Isha", "Isha"]];
   const sel = String(a.prayers || "").split(",");
   const len = a.sec ? Math.floor(a.sec / 60) + ":" + String(a.sec % 60).padStart(2, "0") : "";
-  return `<div class="hm-sep"></div><div class="hm-row"><span class="micro sm" style="margin:0;flex:1">Adhan</span>
+  return `<div class="hm-row"><span class="micro sm" style="margin:0;flex:1">Adhan</span>
       <div class="hm-pills" style="margin:0"><button class="${a.on ? "on" : ""}" data-adon="on">On</button><button class="${a.on ? "" : "on"}" data-adon="off">Off</button></div></div>
     <div class="micro" style="margin:6px 0;text-transform:none;letter-spacing:0">${a.has ? "Sound ready · " + len : "No sound yet. Choose an adhan file from your phone."}</div>
     <div class="hm-pills">${names.map(([v, l]) => `<button class="${sel.includes(v) ? "on" : ""}" data-adp="${v}">${l}</button>`).join("")}</div>
@@ -781,63 +794,81 @@ function adhanCard(s) {
     <div class="micro" style="margin:8px 0 0;text-transform:none;letter-spacing:0">Plays only while the TV is on. Fajr is usually asleep, so it stays silent.</div>`;
 }
 
-function statusCard(s) {
-  if (!s) return "";
+const tvPill = (items, cur, attr) => `<div class="hm-pills">${items.map(([v, l]) =>
+  `<button class="${String(cur) === String(v) ? "on" : ""}" data-${attr}="${v}">${l}</button>`).join("")}</div>`;
+const freeText = s => s && s.free_mb >= 0 ? (s.free_mb >= 1024 ? (s.free_mb / 1024).toFixed(1) + " GB" : s.free_mb + " MB") : "";
+function airplayState(s) {
   const ap = String(s.airplay || "");
-  const apState = /^off/.test(ap) ? ["bad", "Off"] : /error:/.test(ap) ? ["warn", "Problem"] : /^playing/.test(ap) ? ["on", "Playing"] : ["ok", "Ready"];
-  const free = s.free_mb >= 0 ? (s.free_mb >= 1024 ? (s.free_mb / 1024).toFixed(1) + " GB" : s.free_mb + " MB") : "";
-  const row = (l, v, dot, extra) => `<div class="hm-sr"><span>${l}</span><span class="v">${dot ? `<i class="hm-dot ${dot}"></i>` : ""}${v}</span>${extra || ""}</div>`;
-  return `<div class="hm-sep"></div><span class="micro sm">Status</span><div class="hm-stat">
-    ${row("Launcher", "Build " + esc(s.build || "?"), "", `<button class="hm-ghost hm-small" id="t-update">${hi("refresh")}Update now</button>`)}
-    ${free ? row("Free space", free, free && s.free_mb < 1024 ? "warn" : "") : ""}
-    ${row("AirPlay", apState[1], apState[0])}
-    ${row("Agenda", s.agenda ? "Sent " + esc(s.agenda) : "Not sent yet", s.agenda ? "" : "warn")}</div>`;
+  return /^off/.test(ap) ? ["bad", "Off"] : /error:/.test(ap) ? ["warn", "Problem"] : /^playing/.test(ap) ? ["on", "Playing"] : ["ok", "Ready"];
+}
+function voiceState(s) {
+  const t = String(s.tts || "");
+  return /no speech engine/.test(t) ? ["bad", "No reading voice"] : /arabic missing/.test(t) ? ["warn", "Arabic voice missing"] : ["ok", "Ready"];
 }
 
-function tvCardInner(d) {
-  const s = tvStatus, st = d.state || {}, caps = d.capabilities || [];
+/* While the launcher has not answered yet (or does not answer at all) the TV tabs show this instead of their cards. */
+function tvWait(s) {
+  if (s === false) return `<div class="empty" style="padding:34px 16px"><b>The TV is not answering</b>Check that the TV is on and the launcher is open.
+    <button class="hm-ghost" id="t-retry" style="margin:16px auto 0;padding:0 20px">${hi("refresh")}Try again</button></div>`;
+  if (!s) return `<div class="note" style="text-align:center;padding:36px 0">Loading from the TV…</div>`;
+  return "";
+}
+
+/* Home screen tab: what the TV shows when nobody is watching a video. */
+function tvScreenTab() {
+  const s = tvStatus, wait = tvWait(s);
+  if (wait) return wait;
+  const src = s.source;
+  const base = [[0, "Never"], [5, "5m"], [15, "15m"], [60, "1h"], [180, "3h"]];
+  if (s.every != null && !base.some(b => b[0] === Number(s.every)))
+    base.splice(1, 0, [s.every, s.every >= 60 ? (s.every / 60) + "h" : s.every + "m"]);
+  return `<div class="card pad hm-tv"><span class="micro sm">Note</span>
+      <div class="hm-note"><div class="t"><small>${s.note ? "Showing now" : "Nothing on the TV"}</small>${
+        s.note ? esc(s.notetext || "Note") : "No note"}</div>
+        ${s.note ? `<button class="hm-x" id="t-clearnote" aria-label="Remove note">${hi("x")}</button>` : ""}</div>
+      <button class="hm-primary" id="t-note">${hi("pencil")}Leave a note</button></div>
+    <div class="card pad hm-tv"><div class="hm-row"><span class="micro sm" style="margin:0;flex:1">Wallpaper</span>
+        <button class="hm-ghost hm-small" id="t-next">${hi("refresh")}Next</button></div>
+      ${tvPill([["paintings", "Paintings"], ["phone", "My photos"], ["folder", "Folder"]], src, "src")}
+      ${src === "phone" ? `<div class="hm-sub"><div class="micro" style="margin:0 0 6px">${s.phone} photos from this phone</div><div class="hm-two">
+          <label class="hm-ghost filebtn">${hi("photo")}Add photos<input type="file" accept="image/*" multiple id="t-files" hidden></label>
+          <button class="hm-ghost" id="t-clearphotos">${hi("trash")}Remove all</button></div>
+          <div class="micro" id="t-count" style="margin:6px 0 0"></div></div>` : ""}
+      ${src === "folder" ? `<div class="micro" style="margin:6px 0 0">${s.folder ? "Folder: " + esc(s.folder) : "Pick the folder once on the TV (Settings, then Appearance)"}</div>` : ""}
+      <span class="micro sm" style="margin-top:12px">Change every</span>
+      ${tvPill(base, s.every, "every")}</div>
+    <div class="card pad hm-tv">${adhanCard(s)}</div>
+    <div class="note" id="tv-st"></div>`;
+}
+
+/* System tab: the launcher itself. Kept off the control page so that stays clean. */
+function tvSystemTab(d) {
+  const s = tvStatus, wait = tvWait(s);
+  if (wait) return wait;
+  const free = freeText(s), ap = airplayState(s), vo = voiceState(s);
+  const row = (l, v, dot, extra) => `<div class="hm-sr"><span>${l}</span><span class="v">${dot ? `<i class="hm-dot ${dot}"></i>` : ""}${v}</span>${extra || ""}</div>`;
+  return `<div class="card pad hm-tv"><div class="hm-stat" style="border:0;padding:0">
+      ${row("Launcher", "Build " + esc(s.build || "?"), "", `<button class="hm-ghost hm-small" id="t-update">${hi("refresh")}Update now</button>`)}
+      ${row("Free space", free || "–", free && s.free_mb < 1024 ? "warn" : "", `<button class="hm-ghost hm-small" id="t-clean" data-dev="${d.id}">${hi("trash")}Clean now</button>`)}
+      ${row("AirPlay", ap[1], ap[0])}
+      ${row("Agenda", s.agenda ? "Sent " + esc(s.agenda) : "Not sent yet", s.agenda ? "" : "warn")}
+      ${row("Reading voice", vo[1], vo[0])}</div>
+      <div class="micro" id="t-cleaninfo" style="margin:10px 0 0;text-transform:none;letter-spacing:0">${esc(cleanInfo())}</div></div>
+    <div class="note" id="tv-st"></div>`;
+}
+
+/* Home: one short card per device. Everything else lives on the device's own page. */
+function tvHomeCard(d) {
+  const st = d.state || {}, caps = d.capabilities || [];
   const on = d.online !== false && st.power;
-  const pill = (items, cur, attr) => `<div class="hm-pills">${items.map(([v, l]) =>
-    `<button class="${String(cur) === String(v) ? "on" : ""}" data-${attr}="${v}">${l}</button>`).join("")}</div>`;
-  let h = `<div class="hm-tvhead"><div class="t"><b>${esc(d.name)}</b><div class="hm-chips">
-      <span class="hm-chip${on ? " lit" : " off"}">${d.online === false ? "Offline" : on ? "On" : "Off"}</span>
-      ${s === false ? `<span class="hm-chip off">Launcher not answering</span>` : ""}
-      ${s && s.tts && /arabic missing/.test(s.tts) ? `<span class="hm-chip off">Arabic voice missing</span>` : ""}
-      ${s && s.tts && /no speech engine/.test(s.tts) ? `<span class="hm-chip off">No reading voice</span>` : ""}</div></div>
+  return `<div class="card pad hm-tv"><div class="hm-tvhead"><div class="t"><b>${esc(d.name)}</b><div class="hm-chips">
+      <span class="hm-chip${on ? " lit" : " off"}">${d.online === false ? "Offline" : on ? "On" : "Off"}</span></div></div>
     ${caps.includes("power") ? `<button class="hm-pw${st.power ? " on" : ""}" data-dev="${d.id}" aria-label="Power"
       data-cap="power" data-val="${esc(JSON.stringify(!st.power))}">${hi("power")}</button>` : ""}</div>
     <div class="hm-two" style="margin-top:10px">
       ${caps.includes("volume") ? `<div class="hm-st"><button data-vol="down" data-dev="${d.id}" aria-label="Volume down">−</button>
         <span id="o-${d.id}-volume">${st.volume ?? "vol"}</span><button data-vol="up" data-dev="${d.id}" aria-label="Volume up">+</button></div>` : ""}
-      <button class="hm-ghost" data-pick="${d.id}">${hi("pad")}Remote</button></div>`;
-
-  h += `<div class="hm-sep"></div><span class="micro sm">Note</span>
-    <div class="hm-note"><div class="t"><small>${s && s.note ? "Showing now" : "Nothing on the TV"}</small>${
-      s && s.note ? esc(s.notetext || "Note") : "No note"}</div>
-      ${s && s.note ? `<button class="hm-x" id="t-clearnote" aria-label="Remove note">${hi("x")}</button>` : ""}</div>
-    <button class="hm-primary" id="t-note">${hi("pencil")}Leave a note</button>`;
-
-  const src = s ? s.source : "";
-  const base = [[0, "Never"], [5, "5m"], [15, "15m"], [60, "1h"], [180, "3h"]];
-  if (s && s.every != null && !base.some(b => b[0] === Number(s.every)))
-    base.splice(1, 0, [s.every, s.every >= 60 ? (s.every / 60) + "h" : s.every + "m"]);
-  h += `<div class="hm-sep"></div><div class="hm-row"><span class="micro sm" style="margin:0;flex:1">Wallpaper</span>
-      <button class="hm-ghost hm-small" id="t-next">${hi("refresh")}Next</button></div>
-    ${pill([["paintings", "Paintings"], ["phone", "My photos"], ["folder", "Folder"]], src, "src")}
-    ${src === "phone" ? `<div class="hm-sub"><div class="micro" style="margin:0 0 6px">${s.phone} photos from this phone</div><div class="hm-two">
-        <label class="hm-ghost filebtn">${hi("photo")}Add photos<input type="file" accept="image/*" multiple id="t-files" hidden></label>
-        <button class="hm-ghost" id="t-clearphotos">${hi("trash")}Remove all</button></div>
-        <div class="micro" id="t-count" style="margin:6px 0 0"></div></div>` : ""}
-    ${src === "folder" ? `<div class="micro" style="margin:6px 0 0">${s.folder ? "Folder: " + esc(s.folder) : "Pick the folder once on the TV (Settings, then Appearance)"}</div>` : ""}
-    <span class="micro sm" style="margin-top:10px">Change every</span>
-    ${pill(base, s ? s.every : "", "every")}
-    <div class="hm-sep"></div><div class="hm-row"><div style="flex:1;min-width:0"><span class="micro sm" style="margin:0">Storage</span>
-      <div class="micro" id="t-cleaninfo" style="margin:3px 0 0;text-transform:none;letter-spacing:0">${esc(cleanInfo())}</div></div>
-      <button class="hm-ghost hm-small" id="t-clean" data-dev="${d.id}">${hi("trash")}Clean now</button></div>
-    ${adhanCard(s)}
-    ${statusCard(s)}
-    <div class="note" id="tv-st" style="margin-bottom:0"></div>`;
-  return h;
+      <button class="hm-ghost" style="flex:1" data-pick="${d.id}">Open remote ${hi("next")}</button></div></div>`;
 }
 
 function homeTab() {
@@ -846,12 +877,12 @@ function homeTab() {
   for (const d of devices) {
     const caps = d.capabilities || [], st = d.state || {};
     if (isTv(d)) {
-      html += `<span class="micro lab" style="margin-top:0">${esc(d.name)}</span><div class="card pad hm-tv">${tvCardInner(d)}</div>`;
+      html += tvHomeCard(d);
     } else if (caps.some(c => c === "power" || c === "navigation")) {
       const status = d.online === false ? "Offline" : st.power ? "On" : "Off";
-      html += `<span class="micro lab">${esc(d.name)}</span><div class="hm-dv"><div class="hm-n">
+      html += `<div class="hm-dv"><div class="hm-n">
           <b>${esc(d.name)}</b><small><span class="${st.power && d.online !== false ? "on" : ""}">${status}</span></small></div>
-        ${caps.includes("navigation") ? `<button class="hm-ghost hm-small" data-pick="${d.id}">${hi("pad")}Touch pad</button>` : ""}
+        ${caps.includes("navigation") ? `<button class="hm-ghost hm-small" data-pick="${d.id}">Open ${hi("next")}</button>` : ""}
         ${caps.includes("power") ? `<button class="hm-pw${st.power ? " on" : ""}" data-dev="${d.id}" aria-label="Power"
           data-cap="power" data-val="${esc(JSON.stringify(!st.power))}">${hi("power")}</button>` : ""}</div>`;
     }
@@ -861,36 +892,45 @@ function homeTab() {
   if (scenesList.length)
     html += `<div class="hm-two" style="margin-top:8px;flex-wrap:wrap">${scenesList.map(s =>
       `<button class="hm-ghost" data-run="${s.id}">${hi("star")}${esc(s.name)}</button>`).join("")}</div>`;
+  const tvd = tvDevice();
+  if (tvd && tvStatus) {
+    const bits = ["AirPlay " + airplayState(tvStatus)[1], freeText(tvStatus) && freeText(tvStatus) + " free", "Build " + (tvStatus.build || "?")];
+    html += `<button class="hm-line micro" data-pick="${tvd.id}" data-sub="system">${bits.filter(Boolean).join(" · ")}</button>`;
+  } else if (tvd && tvStatus === false)
+    html += `<button class="hm-line micro" data-pick="${tvd.id}" data-sub="system">TV launcher not answering</button>`;
   html += `<div class="note" id="h-sc">${esc(homeMsg)}</div>`;
   return html;
 }
 
+const TV_SUBS = [["control", "Control"], ["screen", "Home screen"], ["system", "System"]];
 function remoteTab() {
-  if (!view.id || !dev(view.id)) return `<div class="empty"><b>No device yet</b>Add one in the Devices tab.</div>`;
-  const d = dev(view.id);
-  let html = "";
-  if (devices.length > 1)
-    html += `<div class="chips">${devices.map(o => `<button class="chip${o.id === view.id ? " on" : ""}"
-      data-pick="${o.id}">${esc(o.name)}</button>`).join("")}</div>`;
-  html += `<div class="head"><span class="name">${esc(d.name)}</span>
-    <button class="more" id="more">•••</button></div>`;
+  if (!view.id || !dev(view.id)) return `<div class="empty"><b>No device yet</b>Add one in Settings.</div>`;
+  const d = dev(view.id), tvPage = isTv(d);
+  let html = `<div class="devbar"><div class="chips">${devices.map(o => `<button class="chip${o.id === view.id ? " on" : ""}"
+      data-pick="${o.id}">${esc(o.name)}</button>`).join("")}</div><button class="more" id="more" aria-label="Device options">•••</button></div>`;
+  if (tvPage) html += `<div class="subtabs">${TV_SUBS.map(([k, l]) =>
+    `<button class="${view.sub === k ? "on" : ""}" data-subtab="${k}">${l}</button>`).join("")}</div>`;
+  if (tvPage && view.sub === "screen") return html + tvScreenTab();
+  if (tvPage && view.sub === "system") return html + tvSystemTab(d);
   return html + remoteBody(view.id);
 }
 
 let tvStatus = null;
-
+/* The TV tabs need the launcher's status; the control page does not, so it is never redrawn behind your finger. */
+const needsTv = () => view.tab === "home" ||
+  (view.tab === "remote" && isTv(dev(view.id)) && (view.sub === "screen" || view.sub === "system"));
 
 function devicesTab() {
-  let html = `<div class="hello"><div class="micro">${devices.length} device${devices.length === 1 ? "" : "s"}</div><h1>Devices</h1></div>`;
-  html += devices.length ? devices.map(d => {
+  let html = `<div class="hello"><div class="micro">${devices.length} device${devices.length === 1 ? "" : "s"}</div><h1>Settings</h1></div>`;
+  html += devices.length ? `<div class="card setlist">${devices.map(d => {
     const unpaired = needsPairing(d);
-    return `<div class="card tilerow"><button class="tile" data-open="${d.id}">
+    return `<div class="setrow"><button class="tile" data-open="${d.id}">
       <span class="glyph">${GLYPH[d.icon] || GLYPH.device}</span><span class="body">
         <span class="title">${esc(d.name)}</span>
         <span class="sub${unpaired ? " warn" : ""}">${unpaired ? "remote not paired"
           : d.online ? (d.capabilities || []).length + " controls" : "offline"}</span></span></button>
-      <button class="more" data-details="${d.id}">•••</button></div>`;
-  }).join("") : `<div class="empty"><b>Nothing paired yet</b>Scan the network and pick what you want to control.</div>`;
+      <button class="more" data-details="${d.id}" aria-label="Options for ${esc(d.name)}">•••</button></div>`;
+  }).join("")}</div>` : `<div class="empty"><b>Nothing paired yet</b>Scan the network and pick what you want to control.</div>`;
   html += `<button class="add" id="scan">＋ Add a device</button>
     <span class="micro lab">Shortcuts</span>
     <button class="opt" id="d-siri">Siri and home screen buttons</button>
@@ -912,7 +952,8 @@ function render() {
     `<button class="tab${view.tab === k ? " on" : ""}" data-tab="${k}"><i>${g}</i>${l}</button>`).join("")}</nav>`;
   wireTabs();
   wireCommon();
-  if (view.tab === "home") { wireHome(); wireTv(); }
+  if (view.tab === "home") wireHome();
+  if (view.tab === "home" || view.tab === "remote") wireTv();
   if (view.tab === "remote") wireRemote(view.id);
   if (view.tab === "devices") wireDevices();
 }
@@ -922,7 +963,7 @@ function go(tab) {
   view.tab = tab;
   render();
   window.scrollTo(0, 0);
-  if (tab === "home" || tab === "tv") loadTv();
+  if (needsTv()) loadTv();
   if (tab === "remote" && view.id) refresh(view.id);
 }
 
@@ -934,7 +975,11 @@ function setDevice(id) {
 function wireTabs() {
   document.querySelectorAll("[data-tab]").forEach(el => el.onclick = () => go(el.dataset.tab));
   document.querySelectorAll("[data-pick]").forEach(el => el.onclick = () => {
-    stopWatching(); setDevice(el.dataset.pick); go("remote");
+    stopWatching(); setDevice(el.dataset.pick); view.sub = el.dataset.sub || "control"; go("remote");
+  });
+  document.querySelectorAll("[data-subtab]").forEach(el => el.onclick = () => {
+    stopWatching(); view.sub = el.dataset.subtab; render(); window.scrollTo(0, 0);
+    if (needsTv()) loadTv();
   });
 }
 
@@ -950,7 +995,7 @@ const tvCmd = (a, v) => tv("cmd", { method: "POST", body: JSON.stringify({ a, v:
 
 async function loadTv() {
   try { tvStatus = await tv("status"); } catch (e) { tvStatus = false; }
-  if (view.tab === "home" || view.tab === "tv") { const y = window.scrollY; render(); window.scrollTo(0, y); }
+  if (needsTv()) { const y = window.scrollY; render(); window.scrollTo(0, y); }
 }
 
 function say(id, text, bad) {
@@ -975,6 +1020,7 @@ function resizePhoto(file) {
 }
 
 function wireTv() {
+  const rt = document.getElementById("t-retry"); if (rt) rt.onclick = () => { tvStatus = null; render(); loadTv(); };
   const cb = document.getElementById("t-clean"); if (cb) cb.onclick = () => cleanTv(cb.dataset.dev);
   const act = (id, fn, okText) => {
     const el = document.getElementById(id);
@@ -1879,7 +1925,7 @@ async function load() {
     } catch (e) {}
     render();
     if (view.tab === "remote" && view.id) refresh(view.id);
-    if (view.tab === "home") loadTv();
+    if (needsTv()) loadTv();
   } catch (e) {
     if (!token) return;
     root.innerHTML = `<div class="empty"><b>Looking for the hub…</b>

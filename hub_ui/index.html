@@ -764,6 +764,23 @@ async function runPreset(kind) {
   } catch (e) { out(e.message, true); }
 }
 
+function adhanCard(s) {
+  const a = s && s.adhan;
+  if (!a) return "";
+  const names = [["Fajr", "Fajr"], ["Dhuhr", "Dhuhr"], ["Asr", "Asr"], ["Maghrib", "Maghrib"], ["Isha", "Isha"]];
+  const sel = String(a.prayers || "").split(",");
+  const len = a.sec ? Math.floor(a.sec / 60) + ":" + String(a.sec % 60).padStart(2, "0") : "";
+  return `<div class="hm-sep"></div><div class="hm-row"><span class="micro sm" style="margin:0;flex:1">Adhan</span>
+      <div class="hm-pills" style="margin:0"><button class="${a.on ? "on" : ""}" data-adon="on">On</button><button class="${a.on ? "" : "on"}" data-adon="off">Off</button></div></div>
+    <div class="micro" style="margin:6px 0;text-transform:none;letter-spacing:0">${a.has ? "Sound ready · " + len : "No sound yet. Choose an adhan file from your phone."}</div>
+    <div class="hm-pills">${names.map(([v, l]) => `<button class="${sel.includes(v) ? "on" : ""}" data-adp="${v}">${l}</button>`).join("")}</div>
+    <div class="hm-two" style="margin-top:8px">
+      <label class="hm-ghost filebtn">${hi("folder")}${a.has ? "Change file" : "Choose file"}<input type="file" accept="audio/*,.mp3,.m4a,.aac,.wav" id="t-adfile" hidden></label>
+      ${a.has ? `<button class="hm-ghost" id="t-adtest">${hi("refresh")}Test</button>` : ""}</div>
+    ${a.has ? `<div class="hm-two" style="margin-top:8px"><button class="hm-ghost" id="t-adstop">${hi("x")}Stop</button><button class="hm-ghost" id="t-adclear">${hi("trash")}Remove</button></div>` : ""}
+    <div class="micro" style="margin:8px 0 0;text-transform:none;letter-spacing:0">Plays only while the TV is on. Fajr is usually asleep, so it stays silent.</div>`;
+}
+
 function statusCard(s) {
   if (!s) return "";
   const ap = String(s.airplay || "");
@@ -817,6 +834,7 @@ function tvCardInner(d) {
     <div class="hm-sep"></div><div class="hm-row"><div style="flex:1;min-width:0"><span class="micro sm" style="margin:0">Storage</span>
       <div class="micro" id="t-cleaninfo" style="margin:3px 0 0;text-transform:none;letter-spacing:0">${esc(cleanInfo())}</div></div>
       <button class="hm-ghost hm-small" id="t-clean" data-dev="${d.id}">${hi("trash")}Clean now</button></div>
+    ${adhanCard(s)}
     ${statusCard(s)}
     <div class="note" id="tv-st" style="margin-bottom:0"></div>`;
   return h;
@@ -964,6 +982,28 @@ function wireTv() {
       try { await fn(); if (okText) say("tv-st", okText); } catch (e) { say("tv-st", e.message, true); }
     };
   };
+  document.querySelectorAll("[data-adon]").forEach(el => el.onclick = async () => {
+    try { await tvCmd("adhan", el.dataset.adon); loadTv(); } catch (e) { say("tv-st", e.message, true); }
+  });
+  document.querySelectorAll("[data-adp]").forEach(el => el.onclick = async () => {
+    const cur = String((tvStatus && tvStatus.adhan && tvStatus.adhan.prayers) || "").split(",").filter(Boolean);
+    const set = new Set(cur); set.has(el.dataset.adp) ? set.delete(el.dataset.adp) : set.add(el.dataset.adp);
+    try { await tvCmd("adhanprayers", [...set].join(",")); loadTv(); } catch (e) { say("tv-st", e.message, true); }
+  });
+  const af = document.getElementById("t-adfile");
+  if (af) af.onchange = async () => {
+    const f = af.files[0]; af.value = "";
+    if (!f) return;
+    if (f.size > 7500000) return say("tv-st", "That file is too big (limit 7 MB). Pick a shorter recording.", true);
+    say("tv-st", "Sending the adhan to the TV…");
+    try {
+      await tv("adhan", { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream" } });
+      await loadTv(); say("tv-st", "Adhan saved on the TV.");
+    } catch (e) { say("tv-st", /415/.test(e.message) ? "The TV could not read that file as audio." : e.message, true); }
+  };
+  act("t-adtest", async () => { await tvCmd("adhantest"); }, "Playing on the TV");
+  act("t-adstop", async () => { await tvCmd("adhanstop"); loadTv(); }, "Stopped");
+  act("t-adclear", async () => { if (!confirm("Remove the adhan sound from the TV?")) return; await tvCmd("adhanclear"); loadTv(); }, "Adhan removed");
   const ub = document.getElementById("t-update");
   if (ub) ub.onclick = async () => {
     ub.disabled = true; say("tv-st", "Checking for a new build…");

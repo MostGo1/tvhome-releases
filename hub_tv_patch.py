@@ -54,6 +54,12 @@ def api_tv(sub):
     app = app.replace('@app.route("/api/audit")', route + '@app.route("/api/audit")', 1)
     open(APP, "w").write(app)
 
+# The adhan sound is uploaded through the same TV bridge: allow one more path (older hubs lack it).
+if '"adhan": "/adhan"' not in app and '"note": "/note"}' in app:
+    app = app.replace('"note": "/note"}', '"note": "/note", "adhan": "/adhan"}', 1)
+    open(APP, "w").write(app)
+print("Adhan upload path:", "ready" if '"adhan": "/adhan"' in app else "MISSING")
+
 if "def api_screenrec(" not in app:
     rec = r'''
 # ---- Screen recording on a TV through adb (saved only on the phone) ----

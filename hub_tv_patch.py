@@ -281,6 +281,109 @@ def api_reboot(dev_id):
     app = app.replace('@app.route("/api/audit")', rb + '@app.route("/api/audit")', 1)
     open(APP, "w").write(app)
 
+if "def api_tvpower(" not in app:
+    tp = r"""
+# ---- Real power state of the TV, and wake or sleep it through adb (the hub's cached state can be stale) ----
+@app.route("/api/devices/<dev_id>/tvpower", methods=["GET", "POST"])
+@require_token
+def api_tvpower(dev_id):
+    import shutil, subprocess, socket, re, time as _t
+    data = request.get_json(silent=True) or {}
+    ip = _rec_ip(data.get("ip") or request.args.get("ip"))
+    adb = shutil.which("adb")
+    if not ip:
+        return jsonify({"error": "bad request"}), 400
+    if not adb:
+        return jsonify({"error": "adb is not installed on the hub"}), 501
+    tgt = ip + ":5555"
+    macfile = "/opt/hub/data/tv_mac"
+    def reachable(t=1.5):
+        try:
+            c = socket.create_connection((ip, 5555), timeout=t); c.close(); return True
+        except Exception:
+            return False
+    def mac():
+        try:
+            out = subprocess.run(["ip", "neigh", "show", ip], capture_output=True, text=True, timeout=3).stdout
+            m = re.search(r"lladdr ([0-9a-fA-F:]{17})", out)
+            if m:
+                open(macfile, "w").write(m.group(1))
+                return m.group(1)
+        except Exception:
+            pass
+        try:
+            return open(macfile).read().strip() or None
+        except Exception:
+            return None
+    def wol():
+        m = mac()
+        if not m:
+            return False
+        pk = bytes.fromhex("ff" * 6 + m.replace(":", "") * 16)
+        c = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        c.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        for b in ("255.255.255.255", ip.rsplit(".", 1)[0] + ".255"):
+            for port in (9, 7):
+                try:
+                    c.sendto(pk, (b, port))
+                except Exception:
+                    pass
+        c.close()
+        return True
+    def sh(cmd, t=8):
+        return subprocess.run([adb, "-s", tgt, "shell", cmd], timeout=t, capture_output=True, text=True).stdout
+    def state():
+        # off = no answer on the network (unplugged or deep standby), standby = answers but asleep, on = awake
+        if not reachable():
+            return "off"
+        try:
+            subprocess.run([adb, "connect", tgt], timeout=6, capture_output=True)
+            out = sh("dumpsys power | grep -m1 mWakefulness=")
+        except Exception:
+            return "unknown"
+        mac()
+        if "Awake" in out:
+            return "on"
+        if "Asleep" in out or "Dozing" in out:
+            return "standby"
+        return "unknown"
+    def settle(want, secs):
+        end = _t.time() + secs
+        st = state()
+        while _t.time() < end and (st == "on") != want:
+            _t.sleep(1.5)
+            st = state()
+        return st
+    if request.method == "GET":
+        return jsonify({"ok": True, "state": state()})
+    want = bool(data.get("on"))
+    st = state()
+    if want:
+        if st == "on":
+            return jsonify({"ok": True, "state": "on", "message": "The TV is already on"})
+        if st == "standby":
+            sh("input keyevent 224")
+            st = settle(True, 8)
+            how = "woken with adb"
+        else:
+            sent = wol()
+            how = "wake-on-LAN sent" if sent else "no wake signal possible"
+            st = settle(True, 12)
+            if st == "standby":
+                sh("input keyevent 224")
+                st = settle(True, 8)
+        msg = "The TV is on" if st == "on" else "The TV did not answer (" + how + "). Is it plugged in? If it sleeps deeply, use its own remote once."
+        return jsonify({"ok": True, "state": st, "message": msg})
+    if st == "on":
+        sh("input keyevent 223")
+        st = settle(False, 6)
+        return jsonify({"ok": True, "state": st, "message": "The TV is off" if st != "on" else "The TV did not switch off"})
+    return jsonify({"ok": True, "state": st, "message": "The TV is already off" if st in ("standby", "off") else "Could not read the TV state"})
+
+"""
+    app = app.replace('@app.route("/api/audit")', tp + '@app.route("/api/audit")', 1)
+    open(APP, "w").write(app)
+
 if "def api_agenda(" not in app:
     ag = r"""
 # ---- Agenda drop box: the iPhone sends here (always on); the TV picks it up when it wakes ----
@@ -320,5 +423,5 @@ open(HTML, "w").write(new)
 subprocess.call(["pkill", "-f", "[v]env/bin/python3 app.py"])
 time.sleep(1)
 subprocess.Popen(["venv/bin/python3", "app.py"], cwd="/opt/hub", stdout=open("/opt/hub/hub.log", "ab"), stderr=subprocess.STDOUT, start_new_session=True)
-print("Routes installed:", sum(open(APP).read().count(n) for n in ("def api_tv(", "def api_screenrec(", "def api_screenrec_file(", "def api_longpress(", "def api_input(", "def api_clean(", "def api_reboot(", "def api_agenda(")), "of 8")
+print("Routes installed:", sum(open(APP).read().count(n) for n in ("def api_tv(", "def api_screenrec(", "def api_screenrec_file(", "def api_longpress(", "def api_input(", "def api_clean(", "def api_reboot(", "def api_tvpower(", "def api_agenda(")), "of 9")
 print("Done. Backups end with .bak-" + stamp + ". Open the God Remote app and pull down to reload.")

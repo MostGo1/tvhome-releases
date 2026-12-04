@@ -744,6 +744,34 @@ async function cleanTv(id) {
   } catch (e) { if (info) info.textContent = e.message; }
   if (btn) btn.disabled = false;
 }
+/* The hub's own power state for the TV can be stale (a TV pulled from the wall still looks On). The real state comes from the TV itself through adb. */
+let tvPow = null;
+function applyTvPower(st) {
+  const d = tvDevice();
+  if (!d || !st || st === "unknown") return;
+  tvPow = st;
+  const on = st === "on";
+  if (!d.state) d.state = {};
+  if (d.state.power === on) return;
+  d.state.power = on;
+  if (view.tab === "home" || view.tab === "remote") { const y = window.scrollY; render(); window.scrollTo(0, y); }
+}
+async function loadTvPower() {
+  const d = tvDevice();
+  if (!d) return;
+  try { applyTvPower((await api(`/api/devices/${d.id}/tvpower?ip=${encodeURIComponent(d.ip)}`)).state); } catch (e) {}
+}
+async function tvPowerSet(id, on) {
+  const d = dev(id);
+  if (!d) return;
+  const out = (t, bad) => { say("h-sc", t, bad); say("t-" + id, t, bad); };
+  out(on ? "Switching the TV on…" : "Switching the TV off…");
+  try {
+    const r = await api(`/api/devices/${id}/tvpower`, { method: "POST", body: JSON.stringify({ ip: d.ip, on }) });
+    applyTvPower(r.state);
+    out(r.message || "", r.state === "off" && on);
+  } catch (e) { out(e.message, true); }
+}
 const tvDevice = () => devices.find(d => d.ip === TV_IP || /living/i.test(d.name || ""));
 const devCmd = (id, capability, value) => api(`/api/devices/${id}/command`,
   { method: "POST", body: JSON.stringify({ capability, value }) });
@@ -755,14 +783,14 @@ async function runPreset(kind) {
   try {
     if (kind === "movie") {
       out("Movie night…");
-      await devCmd(tvd.id, "power", true);
+      try { await api(`/api/devices/${tvd.id}/tvpower`, { method: "POST", body: JSON.stringify({ ip: tvd.ip, on: true }) }); } catch (e) {}
       if ((tvd.capabilities || []).includes("volume")) { await wait(1500); try { await devCmd(tvd.id, "volume", 20); } catch (e) {} }
       await load(); out("Movie night: done");
     } else if (kind === "switch") {
       out("Switch 2…");
       const wasOn = !!(tvd.state && tvd.state.power);
-      await devCmd(tvd.id, "power", true);
-      await wait(wasOn ? 300 : 4500);
+      if (!wasOn) { try { await api(`/api/devices/${tvd.id}/tvpower`, { method: "POST", body: JSON.stringify({ ip: tvd.ip, on: true }) }); } catch (e) {} }
+      await wait(wasOn ? 300 : 1500);
       await api(`/api/devices/${tvd.id}/input`, { method: "POST",
         body: JSON.stringify({ ip: tvd.ip, target: "hdmi" + swPort() }) });
       await load(); out("Switch 2: done, HDMI " + swPort());
@@ -771,7 +799,10 @@ async function runPreset(kind) {
       const on = devices.filter(d => (d.capabilities || []).includes("power") && d.online !== false && d.state && d.state.power === true);
       if (!on.length) return out("Everything is already off");
       out("Switching off " + on.map(d => d.name).join(" and ") + "…");
-      for (const d of on) { try { await devCmd(d.id, "power", false); } catch (e) {} }
+      for (const d of on) {
+        try { if (isTv(d)) await api(`/api/devices/${d.id}/tvpower`, { method: "POST", body: JSON.stringify({ ip: d.ip, on: false }) });
+              else await devCmd(d.id, "power", false); } catch (e) {}
+      }
       await load(); out("Switched off: " + on.map(d => d.name).join(", "));
     }
   } catch (e) { out(e.message, true); }
@@ -1215,6 +1246,7 @@ function wireRemote(id) {
 
 /* ================================================================ commands */
 async function send(id, capability, value) {
+  if (capability === "power" && isTv(dev(id))) return tvPowerSet(id, value === true);
   const note = document.getElementById("t-" + id);
   if (note) { note.className = "note"; note.textContent = ""; }
   try {
@@ -1241,6 +1273,7 @@ async function refresh(id) {
     const d = dev(id);
     if (!d || !state) return;
     d.state = { ...d.state, ...state };
+    if (isTv(d) && tvPow && tvPow !== "unknown") d.state.power = tvPow === "on";
     for (const cap of ["volume", "temperature", "brightness"]) {
       const out = document.getElementById(`o-${id}-${cap}`);
       if (out && state[cap] != null)
@@ -1935,7 +1968,9 @@ async function load() {
       scenesList = bundle.scenes || [];
       recording = bundle.recording || recording;
     } catch (e) {}
+    if (tvPow && tvPow !== "unknown") { const t = tvDevice(); if (t) t.state = { ...t.state, power: tvPow === "on" }; }
     render();
+    loadTvPower();
     if (view.tab === "remote" && view.id) refresh(view.id);
     if (needsTv()) loadTv();
   } catch (e) {
@@ -1947,6 +1982,9 @@ async function load() {
       At home, join the house Wi-Fi. Away from home, switch on WireGuard.</div>`;
   }
 }
+
+setInterval(() => { if (!document.hidden && (view.tab === "home" || view.tab === "remote")) loadTvPower(); }, 20000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && token) loadTvPower(); });
 
 async function boot() {
   if (!token) { pairing(); rememberHosts(); return; }

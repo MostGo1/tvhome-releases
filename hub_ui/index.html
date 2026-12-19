@@ -286,6 +286,10 @@ button{font-family:inherit}
 .hm-alloff{width:100%;margin-top:14px;height:46px}
 .hm-pills button{flex:1;min-width:0;height:40px;border-radius:11px;border:1px solid var(--edge);background:var(--raised);color:var(--text);font-size:12.5px;padding:0 2px;white-space:nowrap}
 .hm-pills button.on{border-color:var(--signal);color:var(--signal);background:rgba(255,162,58,.08)}
+.hm-sel{flex:1;min-width:0;height:40px;border-radius:11px;border:1px solid var(--edge);background:var(--raised);color:var(--text);font-size:13px;padding:0 8px}
+.hm-dk{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--edge)}
+.hm-dk .sl{width:46px;flex:none;font-size:12px;color:var(--muted)}
+.hm-dk .hm-pills{margin:0;width:112px;flex:none}
 
 /* ---------------- generic rows ---------------- */
 .sect{margin-bottom:20px}
@@ -808,6 +812,27 @@ async function runPreset(kind) {
   } catch (e) { out(e.message, true); }
 }
 
+let tvApps = null;
+function dockCard(s) {
+  const d = s && s.dock;
+  const head = `<span class="micro sm">Dock</span>`;
+  if (!d) return head + `<div class="micro" style="margin:0;text-transform:none;letter-spacing:0">Update the launcher on the TV to control the dock from here.</div>`;
+  const slots = d.slots || ["", "", "", ""], now = d.now || [];
+  const apps = tvApps || [];
+  const label = p => { const a = apps.find(x => x.pkg === p); return a ? a.label : (p || ""); };
+  const rows = [0, 1, 2, 3].map(i => {
+    const fixed = !!slots[i];
+    let opts = apps.map(a => `<option value="${esc(a.pkg)}"${a.pkg === slots[i] ? " selected" : ""}>${esc(a.label)}</option>`).join("");
+    if (fixed && !apps.some(a => a.pkg === slots[i])) opts = `<option value="${esc(slots[i])}" selected>${esc(slots[i])}</option>` + opts;
+    return `<div class="hm-dk"><span class="sl">Slot ${i + 1}</span>
+      <div class="hm-pills"><button class="${fixed ? "on" : ""}" data-dkm="${i}" data-m="fixed">Fixed</button><button class="${fixed ? "" : "on"}" data-dkm="${i}" data-m="auto">Auto</button></div>
+      ${fixed ? `<select class="hm-sel" data-dks="${i}">${opts}</select>`
+              : `<span class="micro" style="margin:0;flex:1;min-width:0;text-transform:none;letter-spacing:0">Now: ${esc(label(now[i]) || "-")}</span>`}</div>`;
+  }).join("");
+  return head + `<div class="micro" style="margin:0 0 6px;text-transform:none;letter-spacing:0">Fixed keeps the app in that place. Auto shows the apps used last.</div>${rows}
+    <button class="hm-ghost" id="t-dkreset" style="margin-top:8px;width:100%;flex:none">${hi("refresh")}Reset to automatic</button>`;
+}
+
 function adhanCard(s) {
   const a = s && s.adhan;
   if (!a) return "";
@@ -868,6 +893,7 @@ function tvScreenTab() {
       ${src === "folder" ? `<div class="micro" style="margin:6px 0 0">${s.folder ? "Folder: " + esc(s.folder) : "Pick the folder once on the TV (Settings, then Appearance)"}</div>` : ""}
       <span class="micro sm" style="margin-top:12px">Change every</span>
       ${tvPill(base, s.every, "every")}</div>
+    <div class="card pad hm-tv">${dockCard(s)}</div>
     <div class="card pad hm-tv">${adhanCard(s)}</div>
     <div class="note" id="tv-st"></div>`;
 }
@@ -1027,6 +1053,7 @@ const tvCmd = (a, v) => tv("cmd", { method: "POST", body: JSON.stringify({ a, v:
 
 async function loadTv() {
   try { tvStatus = await tv("status"); } catch (e) { tvStatus = false; }
+  if (tvStatus && tvStatus.dock && view.sub === "screen") { try { tvApps = (await tvCmd("dockapps")).apps || tvApps; } catch (e) {} }
   if (needsTv()) { const y = window.scrollY; render(); window.scrollTo(0, y); }
 }
 
@@ -1060,6 +1087,28 @@ function wireTv() {
       try { await fn(); if (okText) say("tv-st", okText); } catch (e) { say("tv-st", e.message, true); }
     };
   };
+  const saveDock = async slots => {
+    if (tvStatus && tvStatus.dock) tvStatus.dock.slots = slots;
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+    try { await tvCmd("dock", slots.join(",")); setTimeout(loadTv, 1200); }
+    catch (e) { say("tv-st", e.message, true); loadTv(); }
+  };
+  const curSlots = () => ((tvStatus && tvStatus.dock && tvStatus.dock.slots) || ["", "", "", ""]).slice();
+  document.querySelectorAll("[data-dkm]").forEach(el => el.onclick = () => {
+    const i = +el.dataset.dkm, sl = curSlots();
+    if (el.dataset.m === "auto") { if (!sl[i]) return; sl[i] = ""; return saveDock(sl); }
+    if (sl[i]) return;
+    const now = (tvStatus.dock.now || [])[i];
+    const free = (tvApps || []).find(a => a.pkg === now && !sl.includes(a.pkg)) || (tvApps || []).find(a => !sl.includes(a.pkg));
+    if (!free) return say("tv-st", "The app list is not ready yet. Try again in a moment.", true);
+    sl[i] = free.pkg; saveDock(sl);
+  });
+  document.querySelectorAll("[data-dks]").forEach(el => el.onchange = () => {
+    const i = +el.dataset.dks, sl = curSlots();
+    for (let k = 0; k < sl.length; k++) if (sl[k] === el.value) sl[k] = "";
+    sl[i] = el.value; saveDock(sl);
+  });
+  const dkr = document.getElementById("t-dkreset"); if (dkr) dkr.onclick = () => saveDock(["", "", "", ""]);
   document.querySelectorAll("[data-adon]").forEach(el => el.onclick = async () => {
     try { await tvCmd("adhan", el.dataset.adon); loadTv(); } catch (e) { say("tv-st", e.message, true); }
   });

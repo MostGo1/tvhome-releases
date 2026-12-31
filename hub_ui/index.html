@@ -859,6 +859,24 @@ function adhanCard(s) {
     <div class="micro" style="margin:8px 0 0;text-transform:none;letter-spacing:0">Plays only while the TV is on. Fajr is usually asleep, so it stays silent.</div>`;
 }
 
+/* Birthday and New Year screens. The names come from the TV itself; none are written here. */
+let partyOpen = false; try { partyOpen = localStorage.getItem('party_open') === '1'; } catch (e) {}
+function partyCard(s) {
+  const c = s && s.party;
+  if (!c) return "";
+  const rows = (c.people || []).map(p => `<div class="hm-dk"><span class="sl" style="flex:1;min-width:0;width:auto">${esc(p.name)}<small style="display:block;opacity:.6;font-weight:400">${esc(p.when)} · turns ${esc(p.age)}</small></span>
+      <button class="hm-ghost hm-small" data-bday="${esc(p.name)}">Show</button></div>`).join("");
+  const n = (c.people || [])[0];
+  const head = `<button id="t-partyfold" aria-expanded="${partyOpen}" style="display:flex;align-items:center;width:100%;min-height:44px;margin:-6px 0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left">
+      <span style="flex:1;min-width:0"><span class="micro sm" style="margin:0;display:block">Celebrations</span>${partyOpen ? "" : `<small style="opacity:.6">Next: ${n ? esc(n.name) + ", " + esc(n.when) : "New Year " + esc(c.year)}</small>`}</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;opacity:.7;transition:transform .2s;transform:rotate(${partyOpen ? 180 : 0}deg)"><path d="M6 9l6 6 6-6"/></svg></button>`;
+  if (!partyOpen) return head;
+  return head + `<div class="micro" style="margin:10px 0 6px;text-transform:none;letter-spacing:0">They come by themselves on their day. Show puts one on the TV now and pauses what is playing.</div>${rows}
+    <div class="hm-dk"><span class="sl" style="flex:1;min-width:0;width:auto">New Year ${esc(c.year)}<small style="display:block;opacity:.6;font-weight:400">31 Dec · 12:00 AM</small></span>
+      <button class="hm-ghost hm-small" id="t-nyshow">Show</button></div>
+    <button class="hm-ghost" id="t-partyoff" style="margin-top:8px;width:100%;flex:none">${hi("x")}Close it on the TV</button>`;
+}
+
 const tvPill = (items, cur, attr) => `<div class="hm-pills">${items.map(([v, l]) =>
   `<button class="${String(cur) === String(v) ? "on" : ""}" data-${attr}="${v}">${l}</button>`).join("")}</div>`;
 const freeText = s => s && s.free_mb >= 0 ? (s.free_mb >= 1024 ? (s.free_mb / 1024).toFixed(1) + " GB" : s.free_mb + " MB") : "";
@@ -904,6 +922,7 @@ function tvScreenTab() {
       ${tvPill(base, s.every, "every")}</div>
     <div class="card pad hm-tv">${dockCard(s)}</div>
     <div class="card pad hm-tv">${adhanCard(s)}</div>
+    ${s.party ? `<div class="card pad hm-tv">${partyCard(s)}</div>` : ""}
     <div class="note" id="tv-st"></div>`;
 }
 
@@ -1145,6 +1164,16 @@ function wireTv() {
       await loadTv(); say("tv-st", "Adhan saved on the TV.");
     } catch (e) { say("tv-st", /415/.test(e.message) ? "The TV could not read that file as audio." : e.message, true); }
   };
+  document.querySelectorAll("[data-bday]").forEach(el => el.onclick = async () => {
+    try { await tvCmd("birthdaytest", el.dataset.bday); say("tv-st", "Showing on the TV"); } catch (e) { say("tv-st", e.message, true); }
+  });
+  const pf = document.getElementById("t-partyfold");
+  if (pf) pf.onclick = () => {
+    partyOpen = !partyOpen; try { localStorage.setItem("party_open", partyOpen ? "1" : "0"); } catch (e) {}
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+  };
+  act("t-nyshow", async () => { await tvCmd("newyear"); }, "Showing on the TV");
+  act("t-partyoff", async () => { await tvCmd("partyoff"); }, "Closed");
   act("t-adtest", async () => { await tvCmd("adhantest"); }, "Playing on the TV");
   act("t-adstop", async () => { await tvCmd("adhanstop"); loadTv(); }, "Stopped");
   act("t-adclear", async () => { if (!confirm("Remove the adhan sound from the TV?")) return; await tvCmd("adhanclear"); loadTv(); }, "Adhan removed");

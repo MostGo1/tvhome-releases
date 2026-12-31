@@ -1,7 +1,7 @@
 #!/bin/bash
 # One command for the TV: God Remote page, newest launcher, private settings (given as arguments), speed-up.
 #   bash tv_update.sh <commit> [birthdays JSON list] [transit JSON list]
-SHA=$1; DAYS=$2; LINES=$3
+SHA=$1; DAYS=$2; STOPS=$3
 TV=192.168.100.8
 RAW=https://raw.githubusercontent.com/MostGo1/tvhome-releases/$SHA
 stop() { echo "STOPPED: $1"; exit 1; }
@@ -24,7 +24,7 @@ fi
 echo "1. Launcher: build $WANT is on the TV"
 send() { curl -s -m 10 -X POST --data-binary "{\"a\":\"$1\",\"list\":$2}" "http://$TV:8766/cmd?k=$KEY"; }
 if [ -n "$DAYS" ]; then send birthdays "$DAYS" | grep -q '"ok":true' && echo "2. Birthdays: saved on the TV" || stop "birthdays were not saved"; fi
-if [ -n "$LINES" ]; then send transit "$LINES" | grep -q '"ok":true' && echo "3. Bus and tram: saved on the TV" || stop "bus and tram were not saved"; fi
+if [ -n "$STOPS" ]; then send transit "$STOPS" | grep -q '"ok":true' && echo "3. Bus and tram: saved on the TV" || stop "bus and tram were not saved"; fi
 echo "4. God Remote:"
 curl -fsSL -o /tmp/hub_tv_patch.py "$RAW/hub_tv_patch.py" && sudo python3 /tmp/hub_tv_patch.py "$KEY" $TV "$SHA" || stop "God Remote was not updated"
 echo "5. Making the launcher fast (about a minute)..."

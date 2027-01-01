@@ -817,11 +817,13 @@ async function runPreset(kind) {
 let tvApps = null;
 function dockCard(s) {
   const d = s && s.dock;
-  const head = `<span class="micro sm">Dock</span>`;
-  if (!d) return head + `<div class="micro" style="margin:0;text-transform:none;letter-spacing:0">Update the launcher on the TV to control the dock from here.</div>`;
+  if (!d) return `<span class="micro sm">Dock</span>` + `<div class="micro" style="margin:0;text-transform:none;letter-spacing:0">Update the launcher on the TV to control the dock from here.</div>`;
   const slots = d.slots || ["", "", "", ""], now = d.now || [];
   const apps = tvApps || [];
   const label = p => { const a = apps.find(x => x.pkg === p); return a ? a.label : (p || ""); };
+  const count = k => slots.filter(x => k === "off" ? x === "-" : k === "auto" ? !x : x && x !== "-").length;
+  const head = foldHead("dock", "Dock", [[count("fixed"), "fixed"], [count("auto"), "automatic"], [count("off"), "off"]].filter(x => x[0]).map(x => x.join(" ")).join(" · "));
+  if (!cardOpen.dock) return head;
   const rows = [0, 1, 2, 3].map(i => {
     const off = slots[i] === "-", fixed = !!slots[i] && !off;
     const shownIdx = slots.slice(0, i).filter(x => x !== "-").length;   // places switched off are not on the TV's list
@@ -837,7 +839,7 @@ function dockCard(s) {
   const btns = (d.buttons || []).map(b => `<div class="hm-dk"><span class="sl" style="flex:1;min-width:0">${esc(b.label)}</span>
       ${b.fixed ? `<span class="micro" style="margin:0;text-transform:none;letter-spacing:0">Always shown</span>`
                 : `<div class="hm-pills"><button class="${b.on ? "on" : ""}" data-dkb="${esc(b.id)}" data-on="1">Show</button><button class="${b.on ? "" : "on"}" data-dkb="${esc(b.id)}" data-on="0">Hide</button></div>`}</div>`).join("");
-  return head + `<div class="micro" style="margin:0 0 6px;text-transform:none;letter-spacing:0">Fixed keeps the app in that place. Auto shows the apps used last. Off removes the place.</div>${rows}
+  return head + `<div class="micro" style="margin:10px 0 6px;text-transform:none;letter-spacing:0">Fixed keeps the app in that place. Auto shows the apps used last. Off removes the place.</div>${rows}
     <button class="hm-ghost" id="t-dkreset" style="margin-top:8px;width:100%;flex:none">${hi("refresh")}Reset to automatic</button>
     ${btns ? `<span class="micro sm" style="display:block;margin-top:14px">Dock buttons</span>${btns}` : ""}`;
 }
@@ -848,7 +850,10 @@ function adhanCard(s) {
   const names = [["Fajr", "Fajr"], ["Dhuhr", "Dhuhr"], ["Asr", "Asr"], ["Maghrib", "Maghrib"], ["Isha", "Isha"]];
   const sel = String(a.prayers || "").split(",");
   const len = a.sec ? Math.floor(a.sec / 60) + ":" + String(a.sec % 60).padStart(2, "0") : "";
-  return `<div class="hm-row"><span class="micro sm" style="margin:0;flex:1">Adhan</span>
+  const chosen = names.map(x => x[0]).filter(x => sel.includes(x));
+  const head = foldHead("adhan", "Adhan", !a.has ? "No sound yet" : !a.on ? "Off" : "On · " + (chosen.length === 5 ? "every prayer" : chosen.join(", ") || "no prayer chosen"));
+  if (!cardOpen.adhan) return head;
+  return head + `<div class="hm-row" style="margin-top:10px"><span style="flex:1">Play the adhan</span>
       <div class="hm-pills" style="margin:0"><button class="${a.on ? "on" : ""}" data-adon="on">On</button><button class="${a.on ? "" : "on"}" data-adon="off">Off</button></div></div>
     <div class="micro" style="margin:6px 0;text-transform:none;letter-spacing:0">${a.has ? "Sound ready · " + len : "No sound yet. Choose an adhan file from your phone."}</div>
     <div class="hm-pills">${names.map(([v, l]) => `<button class="${sel.includes(v) ? "on" : ""}" data-adp="${v}">${l}</button>`).join("")}</div>
@@ -860,17 +865,19 @@ function adhanCard(s) {
 }
 
 /* Birthday and New Year screens. The names come from the TV itself; none are written here. */
-let partyOpen = false; try { partyOpen = localStorage.getItem('party_open') === '1'; } catch (e) {}
+/* Long cards on the Home screen tab fold away. Each one remembers on this phone whether it was open. */
+let cardOpen = {}; try { cardOpen = JSON.parse(localStorage.getItem("card_open") || "{}") || {}; } catch (e) {}
+const foldHead = (id, title, sub) => `<button data-card="${id}" aria-expanded="${!!cardOpen[id]}" style="display:flex;align-items:center;width:100%;min-height:44px;margin:-6px 0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left">
+      <span style="flex:1;min-width:0"><span class="micro sm" style="margin:0;display:block">${title}</span>${cardOpen[id] || !sub ? "" : `<small style="display:block;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sub)}</small>`}</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-left:10px;opacity:.7;transform:rotate(${cardOpen[id] ? 180 : 0}deg)"><path d="M6 9l6 6 6-6"/></svg></button>`;
 function partyCard(s) {
   const c = s && s.party;
   if (!c) return "";
   const rows = (c.people || []).map(p => `<div class="hm-dk"><span class="sl" style="flex:1;min-width:0;width:auto">${esc(p.name)}<small style="display:block;opacity:.6;font-weight:400">${esc(p.when)} · turns ${esc(p.age)}</small></span>
       <button class="hm-ghost hm-small" data-bday="${esc(p.name)}">Show</button></div>`).join("");
   const n = (c.people || [])[0];
-  const head = `<button id="t-partyfold" aria-expanded="${partyOpen}" style="display:flex;align-items:center;width:100%;min-height:44px;margin:-6px 0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left">
-      <span style="flex:1;min-width:0"><span class="micro sm" style="margin:0;display:block">Celebrations</span>${partyOpen ? "" : `<small style="opacity:.6">Next: ${n ? esc(n.name) + ", " + esc(n.when) : "New Year " + esc(c.year)}</small>`}</span>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;opacity:.7;transition:transform .2s;transform:rotate(${partyOpen ? 180 : 0}deg)"><path d="M6 9l6 6 6-6"/></svg></button>`;
-  if (!partyOpen) return head;
+  const head = foldHead("party", "Celebrations", "Next: " + (n ? n.name + ", " + n.when : "New Year " + c.year));
+  if (!cardOpen.party) return head;
   return head + `<div class="micro" style="margin:10px 0 6px;text-transform:none;letter-spacing:0">They come by themselves on their day. Show puts one on the TV now and pauses what is playing.</div>${rows}
     <div class="hm-dk"><span class="sl" style="flex:1;min-width:0;width:auto">New Year ${esc(c.year)}<small style="display:block;opacity:.6;font-weight:400">31 Dec · 12:00 AM</small></span>
       <button class="hm-ghost hm-small" id="t-nyshow">Show</button></div>
@@ -910,7 +917,8 @@ function tvScreenTab() {
         s.note ? esc(s.notetext || "Note") : "No note"}</div>
         ${s.note ? `<button class="hm-x" id="t-clearnote" aria-label="Remove note">${hi("x")}</button>` : ""}</div>
       <button class="hm-primary" id="t-note">${hi("pencil")}Leave a note</button></div>
-    <div class="card pad hm-tv"><div class="hm-row"><span class="micro sm" style="margin:0;flex:1">Wallpaper</span>
+    <div class="card pad hm-tv">${foldHead("wall", "Wallpaper", ({ paintings: "Paintings", phone: "My photos", folder: "Folder" }[src] || "") + " · " + (Number(s.every) ? "every " + (s.every >= 60 ? s.every / 60 + "h" : s.every + "m") : "never changes"))}
+      ${cardOpen.wall ? `<div class="hm-row" style="margin:10px 0 8px"><span style="flex:1">Picture on the TV</span>
         <button class="hm-ghost hm-small" id="t-next">${hi("refresh")}Next</button></div>
       ${tvPill([["paintings", "Paintings"], ["phone", "My photos"], ["folder", "Folder"]], src, "src")}
       ${src === "phone" ? `<div class="hm-sub"><div class="micro" style="margin:0 0 6px">${s.phone} photos from this phone</div><div class="hm-two">
@@ -919,7 +927,7 @@ function tvScreenTab() {
           <div class="micro" id="t-count" style="margin:6px 0 0"></div></div>` : ""}
       ${src === "folder" ? `<div class="micro" style="margin:6px 0 0">${s.folder ? "Folder: " + esc(s.folder) : "Pick the folder once on the TV (Settings, then Appearance)"}</div>` : ""}
       <span class="micro sm" style="margin-top:12px">Change every</span>
-      ${tvPill(base, s.every, "every")}</div>
+      ${tvPill(base, s.every, "every")}` : ""}</div>
     <div class="card pad hm-tv">${dockCard(s)}</div>
     <div class="card pad hm-tv">${adhanCard(s)}</div>
     ${s.party ? `<div class="card pad hm-tv">${partyCard(s)}</div>` : ""}
@@ -1167,11 +1175,11 @@ function wireTv() {
   document.querySelectorAll("[data-bday]").forEach(el => el.onclick = async () => {
     try { await tvCmd("birthdaytest", el.dataset.bday); say("tv-st", "Showing on the TV"); } catch (e) { say("tv-st", e.message, true); }
   });
-  const pf = document.getElementById("t-partyfold");
-  if (pf) pf.onclick = () => {
-    partyOpen = !partyOpen; try { localStorage.setItem("party_open", partyOpen ? "1" : "0"); } catch (e) {}
+  document.querySelectorAll("[data-card]").forEach(el => el.onclick = () => {
+    const id = el.dataset.card; cardOpen[id] = !cardOpen[id];
+    try { localStorage.setItem("card_open", JSON.stringify(cardOpen)); } catch (e) {}
     const y = window.scrollY; render(); window.scrollTo(0, y);
-  };
+  });
   act("t-nyshow", async () => { await tvCmd("newyear"); }, "Showing on the TV");
   act("t-partyoff", async () => { await tvCmd("partyoff"); }, "Closed");
   act("t-adtest", async () => { await tvCmd("adhantest"); }, "Playing on the TV");
